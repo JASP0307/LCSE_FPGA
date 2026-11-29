@@ -4,7 +4,7 @@ Material en bruto para rellenar `LCSE- Plantilla Memoria Final.docx`. Va ordenad
 los apartados de la plantilla. La plantilla pide explicar **cómo** se resolvió cada reto,
 no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 
-Última actualización: 24/11/2026 (top de placa propio con USB‑UART y reset con `locked`; `tb_Nexys_PICtop_timing` superado en behavioral).
+Última actualización: 29/11/2026 (mejora 2a: LED tricolor con PWM según T_STAT, verificada en behavioral).
 
 ---
 
@@ -320,6 +320,36 @@ Comprobar y comentar:
 
 ## 2.4) Mejoras
 - Las del RS‑232 de la P1, entre ellas la paridad par (8E1).
+- **2a. LED tricolor según la temperatura (29/11, simulada y funcionando en placa):**
+  - **Dónde:** en el top de placa (`Nexys_PICtop`), no en el PIC: es un periférico de la
+    placa. El PIC solo exporta el byte BCD de T_STAT (puerto nuevo `Temp_stat`, de `ep_ram`
+    → `RAM` → `PICtop`, igual que `Temp_H`/`Temp_L`). No se toca la ROM: el color se
+    cambia con el comando `T` que ya existía.
+  - **`PWM.vhd`** (genérico `N`=8): sin contador propio, compara `cnt` con `duty`;
+    `pwm_out = '1'` mientras `cnt < duty` (duty 0 = apagado; máx. 255/256). Salida
+    registrada (sin glitches en el pin, latencia de 1 ciclo). Tres instancias comparten
+    `contador(7 downto 0)`: f_PWM = 20 MHz/256 ≈ 78 kHz, ahorra FFs y deja los canales en
+    fase. El contador vuelve a 0 en 100 000 000 (no es potencia de 2): cada 5 s un
+    periodo dura un ciclo más, inapreciable.
+  - **Fallo corregido:** la primera versión tenía reset **síncrono** (el `if Reset` dentro
+    de `rising_edge`). Con `SW(15)=0` el `clk_wiz` está en reset y **no da flancos**, así
+    que el LED se quedaría congelado en su último estado. Se pasó a asíncrono, como el resto.
+  - **`duty` se usa al vuelo:** si cambia a mitad de periodo, ese periodo sale mixto (en
+    `tb_PWM`: 64→192 a mitad da 156 ciclos en 2 pulsos). Inapreciable en un LED; la
+    alternativa sería capturar `duty` cuando `cnt = 0`.
+  - **Color:** BCD → binario con `d·10 = d·8 + d·2` (desplazamientos, sin multiplicador),
+    ampliando a 8 bits antes de sumar. Rampas continuas de 8 por grado (`·8` = desplazar 3):
+    0–14 °C azul→verde (`B=(14−t)·8`, `G=t·8`), 15–29 °C verde→rojo (`G=(29−t)·8`,
+    `R=(t−15)·8`). Máximo 112/255 por canal (los RGB deslumbran a duty alto) y la suma de
+    canales siempre 112 (brillo constante). Si T_STAT > 29 se satura (las restas no se
+    desbordan). Proceso combinacional con valores por defecto: sin latches.
+  - **XDC:** `LED16_R` N15, `LED16_G` M16, `LED16_B` R12 (LVCMOS33).
+  - **Evidencia:** `tb_PWM` 0 errores (duty 0/1/64/128/200/254/255, latencia, pulso
+    único, reset asíncrono; validado contra un PWM con `<=` que da 15 errores).
+    `tb_Nexys_PICtop_timing` ampliado (caso 6, mide el duty en los pines integrando tiempo
+    a '1' en 256 ciclos): reset (0,0,0); 24 °C (72,40,0); T05 (0,40,72); T15 (0,112,0);
+    T29 (112,0,0); T00 (0,0,112); 14/14 bytes, 0 errores. `tb_PICtop` y `tb_Terna`
+    siguen a 0 errores con el puerto nuevo.
 - Pendientes de elegir (ver `MejorasPIC.pdf` y §11 del enunciado): paralelismo en la CPU,
   DMA con RX y TX simultáneas, otros formatos serie…
 

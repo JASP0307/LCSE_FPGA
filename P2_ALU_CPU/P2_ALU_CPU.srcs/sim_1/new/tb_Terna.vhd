@@ -95,7 +95,8 @@ architecture TestBench of tb_Terna is
       Databus  : inout std_logic_vector(7 downto 0);
       Switches : out   std_logic_vector(7 downto 0);
       Temp_L   : out   std_logic_vector(6 downto 0);
-      Temp_H   : out   std_logic_vector(6 downto 0));
+      Temp_H   : out   std_logic_vector(6 downto 0);
+      Temp_stat : out  std_logic_vector(7 downto 0));  -- T_STAT en BCD (LED RGB)
   end component;
 
 -------------------------------------------------------------------------------
@@ -257,7 +258,8 @@ begin  -- TestBench
       Databus  => Databus,
       Switches => Switches,
       Temp_L   => Temp_L,
-      Temp_H   => Temp_H);
+      Temp_H   => Temp_H,
+      Temp_stat => open);
 
 -----------------------------------------------------------------------------
 -- Arbitraje del bus: la DMA lo controla cuando la CPU se lo concede

@@ -19,6 +19,17 @@
 --   4. I41 -> OK y LED4; SI4 -> S1
 --   5. Reset a mitad de funcionamiento: SW(15) = '0' apaga LED15 y borra los
 --      switches; al volver a '1' reengancha y SI4 -> S0
+--   6. LED tricolor (mejora 2a): ciclo de trabajo de LED16_R/G/B medido en
+--      los pines (tiempo a '1' en un periodo PWM de 256 ciclos de 20 MHz).
+--      Tras reset (24 C) y con T05, T15, T29 y T00. Tabla esperada
+--      (rampas de 8 por grado; 0 C azul, 14/15 C verde, 29 C rojo):
+--         T    R    G    B
+--        24   72   40    0
+--        05    0   40   72
+--        15    0  112    0
+--        29  112    0    0
+--        00    0    0  112
+--      Con el PIC en reset (casos 1 y 5) los tres canales estan apagados.
 --
 -- Ejecutar con "run all" (termina con std.env.finish). Compilar con -2008.
 -------------------------------------------------------------------------------
@@ -81,6 +92,7 @@ architecture TestBench of tb_Nexys_PICtop_timing is
   signal AN           : std_logic_vector(7 downto 0);
   signal UART_TXD_IN  : std_logic := '1';     -- PC -> FPGA
   signal UART_RXD_OUT : std_logic;            -- FPGA -> PC
+  signal LED16_R, LED16_G, LED16_B : std_logic;   -- LED tricolor
 
   signal sim_done : std_logic := '0';
   signal mon_on   : std_logic := '0';         -- monitor TX activo
@@ -100,7 +112,10 @@ begin  -- TestBench
       AN        => AN,
       SW        => SW,
       LED       => LED,
-      CLK100MHZ => CLK100MHZ);
+      CLK100MHZ => CLK100MHZ,
+      LED16_R   => LED16_R,
+      LED16_G   => LED16_G,
+      LED16_B   => LED16_B);
 
 -----------------------------------------------------------------------------
 -- Reloj de la placa, 100 MHz
@@ -244,6 +259,46 @@ begin  -- TestBench
                            integer'image(d));
     end check_digit;
 
+    -- Ciclo de trabajo de un pin del LED RGB, en 1/256: tiempo a '1' durante
+    -- exactamente un periodo PWM (256 ciclos de 20 MHz). Integra tiempos en vez
+    -- de muestrear, asi no depende de la fase del reloj y vale tambien con
+    -- retardos (post-PAR), donde ambos flancos se desplazan lo mismo.
+    procedure duty_of (signal s : in std_logic; variable d : out natural) is
+      constant T_PWM : time := 256 * 50 ns;
+      variable t_end, t_last, acc : time;
+      variable lvl : std_logic;
+    begin
+      t_end  := now + T_PWM;
+      t_last := now;
+      acc    := 0 ns;
+      lvl    := s;
+      while now < t_end loop
+        wait on s for t_end - now;
+        if lvl = '1' then
+          acc := acc + (now - t_last);
+        end if;
+        t_last := now;
+        lvl    := s;
+      end loop;
+      d := (acc + 25 ns) / 50 ns;           -- redondeo al ciclo mas cercano
+    end duty_of;
+
+    procedure check_rgb (r, g, b : natural; when_s : string) is
+      variable dr, dg, db : natural;
+    begin
+      duty_of(LED16_R, dr);
+      duty_of(LED16_G, dg);
+      duty_of(LED16_B, db);
+      check(dr = r and dg = g and db = b,
+            when_s & ": RGB = (" & integer'image(dr) & ", " & integer'image(dg) &
+            ", " & integer'image(db) & "), esperado (" & integer'image(r) & ", " &
+            integer'image(g) & ", " & integer'image(b) & ")");
+      if dr = r and dg = g and db = b then
+        report "  " & when_s & ": RGB = (" & integer'image(dr) & ", " &
+               integer'image(dg) & ", " & integer'image(db) & ")";
+      end if;
+    end check_rgb;
+
   begin
     ---------------------------------------------------------------------------
     report "Caso 1: SW(15) = 0, PIC en reset";
@@ -252,6 +307,7 @@ begin  -- TestBench
     check(LED(7 downto 0) = x"00", "Caso 1: LEDs 7..0 = " &
                                    hex(LED(7 downto 0)) & " en reset");
     check(UART_RXD_OUT = '1', "Caso 1: linea TX no esta en reposo en reset");
+    check_rgb(0, 0, 0, "Caso 1 (LED RGB en reset)");
 
     ---------------------------------------------------------------------------
     report "Caso 2: SW(15) = 1, arranque";
@@ -263,6 +319,7 @@ begin  -- TestBench
     report "Caso 3: displays tras reset (T_STAT = 0x24)";
     wait for 1 us;
     check_digit("11111110", 4, "Caso 3, digito 0");
+    check_rgb(72, 40, 0, "Caso 6, tras reset (24 C)");
 
     ---------------------------------------------------------------------------
     report "Caso 4: comandos por el USB-UART";
@@ -284,17 +341,30 @@ begin  -- TestBench
     wait for 1 us;
     check(LED(15) = '0', "Caso 5: LED15 sigue encendido con SW(15) = 0");
     check(LED(7 downto 0) = x"00", "Caso 5: el reset no borra los switches");
+    check_rgb(0, 0, 0, "Caso 5 (LED RGB en reset)");
     wait for 10 us;
     wait_run("Caso 5");
     cmd("SI4", "S0");
+
+    ---------------------------------------------------------------------------
+    report "Caso 6: LED tricolor segun la temperatura";
+    check_rgb(72, 40, 0, "Caso 6, tras el reset del caso 5 (24 C)");
+    cmd("T05", "OK");
+    check_rgb(0, 40, 72, "Caso 6, T05");
+    cmd("T15", "OK");
+    check_rgb(0, 112, 0, "Caso 6, T15");
+    cmd("T29", "OK");
+    check_rgb(112, 0, 0, "Caso 6, T29");
+    cmd("T00", "OK");
+    check_rgb(0, 0, 112, "Caso 6, T00");
 
     ---------------------------------------------------------------------------
     report "===== Resumen =====";
     report "Errores de estimulo/comprobacion: " & integer'image(errs);
     report "Errores de tramas TX:              " & integer'image(err_tx);
     report "Bytes recibidos por UART_RXD_OUT:  " & integer'image(tx_cnt) &
-           " (esperados 6)";
-    if errs = 0 and err_tx = 0 and tx_cnt = 6 then
+           " (esperados 14)";
+    if errs = 0 and err_tx = 0 and tx_cnt = 14 then
       report "SIMULACION CORRECTA" severity note;
     else
       report "SIMULACION CON ERRORES" severity error;

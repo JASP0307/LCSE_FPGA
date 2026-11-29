@@ -13,7 +13,8 @@ entity PICtop is
     RS232_TX : out std_logic;           -- RS232 TX line
     switches : out std_logic_vector(7 downto 0);      -- Switch status bargraph
     Temp_L      : out std_logic_vector(6 downto 0);   -- Display value for TL
-    Temp_H      : out std_logic_vector(6 downto 0));  -- Display value for TH
+    Temp_H      : out std_logic_vector(6 downto 0);  -- Display value for TH
+    Temp_stat       : out std_logic_vector(7 downto 0));
 end PICtop;
 
 architecture behavior of PICtop is
@@ -51,7 +52,8 @@ architecture behavior of PICtop is
       Databus  : inout std_logic_vector(7 downto 0);
       Switches : out std_logic_vector(7 downto 0);
       Temp_L   : out std_logic_vector(6 downto 0);
-      Temp_H   : out std_logic_vector(6 downto 0));
+      Temp_H   : out std_logic_vector(6 downto 0);
+      Temp_stat    : out   std_logic_vector(7 downto 0));
   end component;
   
   ------------------------------------------------------------------------
@@ -129,8 +131,8 @@ architecture behavior of PICtop is
            FlagN        : out std_logic;
            FlagE        : out std_logic
            );
-    end component;
-
+    end component;  
+  
   -- RS232 y DMA 
   
     signal TX_Data      : STD_LOGIC_VECTOR (7 downto 0);
@@ -166,8 +168,7 @@ architecture behavior of PICtop is
     signal alu_op_s      : alu_op;
     signal index_reg     : STD_LOGIC_VECTOR(7 downto 0);
     signal flagZ, flagC, flagN, flagE : STD_LOGIC;
-
-
+    
 begin  -- behavior
 
   RS232_PHY: RS232top
@@ -194,8 +195,9 @@ begin  -- behavior
         address  => address_mem,
         Databus  => databus,
         Switches => switches,
+        Temp_H   => Temp_H,
         Temp_L   => Temp_L,
-        Temp_H   => Temp_H );
+        Temp_stat    => Temp_stat);
         
    DMA_PHY: DMA
     port map (

@@ -47,7 +47,8 @@ architecture TestBench of tb_PICtop is
       RS232_TX : out std_logic;
       switches : out std_logic_vector(7 downto 0);
       Temp_L   : out std_logic_vector(6 downto 0);
-      Temp_H   : out std_logic_vector(6 downto 0));
+      Temp_H   : out std_logic_vector(6 downto 0);
+      Temp_stat : out std_logic_vector(7 downto 0));   -- T_STAT en BCD (LED RGB)
   end component;
 
   constant T_CLK      : time := 50 ns;          -- 20 MHz
@@ -123,7 +124,8 @@ begin  -- TestBench
       RS232_TX => RS232_TX,
       switches => switches,
       Temp_H   => Temp_H,
-      Temp_L   => Temp_L);
+      Temp_L   => Temp_L,
+      Temp_stat => open);
 
 -----------------------------------------------------------------------------
 -- Reset & clock generator

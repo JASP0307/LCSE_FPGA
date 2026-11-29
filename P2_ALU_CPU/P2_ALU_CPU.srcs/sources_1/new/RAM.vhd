@@ -20,7 +20,8 @@ port (
    Databus  : inout std_logic_vector(7 downto 0);
    Switches : out   std_logic_vector(7 downto 0);
    Temp_L   : out   std_logic_vector(6 downto 0);
-   Temp_H   : out   std_logic_vector(6 downto 0));
+   Temp_H   : out   std_logic_vector(6 downto 0);
+   Temp_stat    : out   std_logic_vector(7 downto 0));
 end RAM;
 
 architecture structural of RAM is
@@ -35,7 +36,8 @@ architecture structural of RAM is
         databus  : inout std_logic_vector(7 downto 0);
         Switches : out   std_logic_vector(7 downto 0);
         Temp_L   : out   std_logic_vector(6 downto 0);
-        Temp_H   : out   std_logic_vector(6 downto 0));
+        Temp_H   : out   std_logic_vector(6 downto 0);
+        Temp_stat    : out   std_logic_vector(7 downto 0));
     end component;
     
     component gp_ram
@@ -81,7 +83,8 @@ begin
       databus  => Databus,
       Switches => Switches,
       Temp_L   => Temp_L,
-      Temp_H   => Temp_H);
+      Temp_H   => Temp_H,
+      Temp_stat => Temp_stat);
 
   -----------------------------------------------------------------------
   -- Memoria de proposito general (0x40 .. 0xFF)

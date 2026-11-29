@@ -11,6 +11,11 @@
 --     El clk_wiz se resetea solo con SW(15), para no crear un bucle
 --     reset -> clk_wiz -> locked -> reset.
 --   * LED(15) muestra el reset real del PIC (encendido = funcionando).
+--   * Mejora 2a: el LED tricolor LED16 indica la temperatura T_STAT con
+--     tres PWM (uno por componente) que comparten contador(7 downto 0):
+--     0 C azul -> 14/15 C verde -> 29 C rojo, en rampas continuas de 8
+--     por grado. Cada canal llega como maximo a 112/255 (no deslumbra) y
+--     la suma de los canales es siempre 112 (brillo constante).
 ------------------------------------------------------
 
 library IEEE;
@@ -41,7 +46,12 @@ entity nexys_PICtop is
     LED                : out  STD_LOGIC_VECTOR(15 downto 0);
 
 -- Reloj de la FPGA
-    CLK100MHZ        : in   STD_LOGIC
+    CLK100MHZ        : in   STD_LOGIC;
+    
+-- LED tricolor LED16 (activo a nivel alto)
+    LED16_R            : out  STD_LOGIC;
+    LED16_G            : out  STD_LOGIC;
+    LED16_B            : out  STD_LOGIC
 
 	 );
 end nexys_PICtop;
@@ -66,10 +76,19 @@ architecture a_behavior of nexys_PICtop is
 		  RS232_TX : out std_logic;           -- RS232 TX line
 		  switches : out std_logic_vector(7 downto 0);   -- Switch status bargraph
 		  Temp_L   : out std_logic_vector(6 downto 0);   -- Display value for TL
-		  Temp_H   : out std_logic_vector(6 downto 0));  -- Display value for TH
+		  Temp_H   : out std_logic_vector(6 downto 0);  -- Display value for TH
+		  Temp_stat : out std_logic_vector(7 downto 0)); -- T_STAT en BCD (para el LED RGB)
     end component;
 
-
+    component PWM
+    generic ( N : positive := 8 );
+    port ( Clk     : in  std_logic;
+           Reset   : in  std_logic;
+           cnt     : in  unsigned(N-1 downto 0);
+           duty    : in  unsigned(N-1 downto 0);
+           pwm_out : out std_logic );
+    end component;  
+    
 -- declaración de señales
     signal reset, reset_p : std_logic;   -- reset del PIC (activo bajo) y del clk_wiz (activo alto)
     signal clk : std_logic;
@@ -82,6 +101,11 @@ architecture a_behavior of nexys_PICtop is
     signal RS232_RX       : std_logic;   -- RS232 Reception line
     signal switches       : std_logic_vector(7 downto 0);
     signal Temp_H, Temp_L : std_logic_vector(6 downto 0);
+    signal Temp_stat      : std_logic_vector(7 downto 0);   -- T_STAT en BCD
+
+-- LED tricolor
+    signal temp_bin               : unsigned(7 downto 0);   -- T_STAT en binario
+    signal duty_r, duty_g, duty_b : unsigned(7 downto 0);   -- ciclos de trabajo (x/256)
 
 begin
 
@@ -110,6 +134,39 @@ begin
     DP <= contador(24);      -- El último punto decimal parpadea cada segundo
     AN <= "111111" & not(contador(16)) & (contador(16));
 
+-- LED tricolor: color segun la temperatura
+-- BCD -> binario: decenas*10 + unidades, con *10 = *8 + *2 (dos desplazamientos
+-- y sumas, sin multiplicador). Se amplia a 8 bits ANTES de operar: con 4 bits
+-- el resultado se desbordaria (29 no cabe en 4 bits).
+    temp_bin <= shift_left(resize(unsigned(Temp_stat(7 downto 4)), 8), 3)
+              + shift_left(resize(unsigned(Temp_stat(7 downto 4)), 8), 1)
+              + resize(unsigned(Temp_stat(3 downto 0)), 8);
+
+-- Temperatura -> ciclos de trabajo, rampas continuas de 8 por grado (*8 = desplazar 3):
+--    0..14 C : azul (14-t)*8 baja de 112 a 0, verde t*8 sube de 0 a 112
+--   15..29 C : verde (29-t)*8 baja de 112 a 0, rojo (t-15)*8 sube de 0 a 112
+-- Si T_STAT valiera mas de 29 (el programa no lo permite) se satura a 29:
+-- asi las restas nunca se desbordan.
+    p_color : process(temp_bin)
+      variable t : unsigned(7 downto 0);
+    begin
+      t := temp_bin;
+      if t > 29 then
+        t := to_unsigned(29, 8);
+      end if;
+
+      duty_r <= (others => '0');      -- por defecto apagados: sin latches
+      duty_g <= (others => '0');
+      duty_b <= (others => '0');
+
+      if t <= 14 then
+        duty_b <= shift_left(to_unsigned(10, 8) - t, 3);
+        duty_g <= shift_left(t, 3);
+      else
+        duty_g <= shift_left(to_unsigned(29, 8) - t, 3);
+        duty_r <= shift_left(t - 15, 3);
+      end if;
+    end process;
 
 -- Reset del clk_wiz: solo depende del switch (nunca de locked)
   reset_p <= not SW(15);
@@ -128,7 +185,31 @@ begin
         RS232_RX   => RS232_RX,
         switches   => switches,
         Temp_L 	   => Temp_L,
-        Temp_H     => Temp_H);
+        Temp_H     => Temp_H,
+        Temp_stat  => Temp_stat);
+        
+-- Un PWM por componente; los tres comparten los 8 bits bajos del contador
+-- (f_PWM = 20 MHz / 256 ~ 78 kHz)
+    PWM_R : PWM PORT MAP(
+        Reset      => reset,
+        Clk        => clk,
+        cnt        => contador(7 downto 0),
+        duty       => duty_r,
+        pwm_out    => LED16_R);
+
+    PWM_G : PWM PORT MAP(
+        Reset      => reset,
+        Clk        => clk,
+        cnt        => contador(7 downto 0),
+        duty       => duty_g,
+        pwm_out    => LED16_G);
+
+    PWM_B : PWM PORT MAP(
+        Reset      => reset,
+        Clk        => clk,
+        cnt        => contador(7 downto 0),
+        duty       => duty_b,
+        pwm_out    => LED16_B);
 
     process(reset, clk)
     begin

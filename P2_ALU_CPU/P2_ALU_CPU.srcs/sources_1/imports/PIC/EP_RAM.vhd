@@ -15,7 +15,8 @@ port (
    databus  : inout std_logic_vector(7 downto 0);
    Switches : out   std_logic_vector(7 downto 0);
    Temp_L   : out   std_logic_vector(6 downto 0);
-   Temp_H   : out   std_logic_vector(6 downto 0));
+   Temp_H   : out   std_logic_vector(6 downto 0);
+   Temp_stat    : out   std_logic_vector(7 downto 0));
 end ep_ram;
 
 architecture behavior of ep_ram is
@@ -75,5 +76,7 @@ Temp_L <=
     "1111111" when "1000",  -- 8
     "1101111" when "1001",  -- 9
     "1111001" when others;  -- E (error)
+    
+Temp_stat <= contents_ram(to_integer(unsigned(T_STAT)));
 
 end behavior;
