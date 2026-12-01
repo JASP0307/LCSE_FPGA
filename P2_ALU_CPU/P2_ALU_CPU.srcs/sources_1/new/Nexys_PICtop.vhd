@@ -147,8 +147,9 @@ begin
 --   15..29 C : verde (29-t)*8 baja de 112 a 0, rojo (t-15)*8 sube de 0 a 112
 -- Si T_STAT valiera mas de 29 (el programa no lo permite) se satura a 29:
 -- asi las restas nunca se desbordan.
-    p_color : process(temp_bin)
+    p_color : process(temp_bin, SW)
       variable t : unsigned(7 downto 0);
+      variable k : natural range 0 to 7;
     begin
       t := temp_bin;
       if t > 29 then
@@ -158,13 +159,14 @@ begin
       duty_r <= (others => '0');      -- por defecto apagados: sin latches
       duty_g <= (others => '0');
       duty_b <= (others => '0');
-
+      if SW(14) = '0' then k := 3; else k := 1; end if;
+      
       if t <= 14 then
-        duty_b <= shift_left(to_unsigned(10, 8) - t, 3);
-        duty_g <= shift_left(t, 3);
+        duty_b <= shift_left(to_unsigned(14, 8) - t, k);
+        duty_g <= shift_left(t, k);
       else
-        duty_g <= shift_left(to_unsigned(29, 8) - t, 3);
-        duty_r <= shift_left(t - 15, 3);
+        duty_g <= shift_left(to_unsigned(29, 8) - t, k);
+        duty_r <= shift_left(t - 15, k);
       end if;
     end process;
 

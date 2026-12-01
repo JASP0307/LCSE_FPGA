@@ -186,6 +186,22 @@ Errores encontrados y corregidos en la ALU (útil para "retos superados"):
 
 ### CPU y ROM (proporcionadas): lo revisado
 - La ROM coincide con `PIC/PROGRAM` (programa hasta 0x0E0).
+- **Ensamblador propio (01/12).** Vivado no lee `PROGRAM`: sintetiza `ROM.vhd`, que generó
+  el ensamblador del profesor, y ese ensamblador no lo tenemos. Para poder cambiar el programa
+  (interrupción DMA → CPU) sin recalcular los saltos a mano, Claude escribió
+  `PIC/pic_asm.py` (Python, solo usa la biblioteca estándar). Sigue la sintaxis de la sección 9
+  del enunciado y genera `ROM.vhd` con el mismo formato.
+  - **Validación:** al ensamblar el `PROGRAM` original sale un fichero **idéntico byte a byte**
+    al `ROM.vhd` del profesor (225 palabras; `--check`).
+  - **Comprobaciones:** detecta etiquetas sin definir, etiquetas en una línea con salto,
+    `LD` entre registros ilegales, valores de más de 12 bits y programas de más de 256
+    palabras (el PC es de 8 bits). Además, evalúa cada palabra con las constantes de
+    `PIC_pkg` y exige que mida 12 bits.
+  - **Uso:** `python PIC/pic_asm.py PIC/PROGRAM` (escribe `PIC/ROM.vhd`); con `--list`
+    saca el listado dirección/palabra/línea, útil para seguir el PC en simulación.
+  - **Instrucción nueva (p. ej. `RETI`):** se define su constante en `PIC_pkg` y se
+    añade una entrada a `SIMPLE` o `JUMPS` en el script.
+  - **Ocupación:** el programa actual usa 0x000–0x0E0, así que quedan 31 palabras libres.
 - La CPU es una FSM `Idle → Fetch → Decode → (Op_Fetch) → Execute → Idle`, más
   `Receive` (cede buses mientras `DMA_RQ=1`) y `Transmit` (`Send_comm=1` hasta
   `DMA_READY=1`). Registros PC, INS y TMP. Solo atiende `DMA_RQ` en Idle, entre
@@ -350,6 +366,26 @@ Comprobar y comentar:
     a '1' en 256 ciclos): reset (0,0,0); 24 °C (72,40,0); T05 (0,40,72); T15 (0,112,0);
     T29 (112,0,0); T00 (0,0,112); 14/14 bytes, 0 errores. `tb_PICtop` y `tb_Terna`
     siguen a 0 errores con el puerto nuevo.
+  - **Prueba en placa: el brillo (01/12).** Al bajar el factor de las rampas de ×8 a ×2
+    (máximo por canal de 112/256 a 28/256) el LED parecía igual, aunque el bitstream sí
+    incluía el cambio. El motivo es la percepción: el brillo aparente crece más o menos
+    como una potencia de exponente ~1/3 de la luz emitida, así que 4× menos luz se ve
+    solo ~1,6× más tenue. Además, el tono no cambia (los tres canales se escalan igual),
+    los RGB de la Nexys son muy intensos y se comparaba de memoria entre dos
+    programaciones. Para verlo se añadió **`SW(14)`, que elige el factor en caliente**
+    (abajo ×8, el diseño documentado; arriba ×2): `k` vale 3 o 1 y
+    `shift_left(x, k)` se sintetiza como un multiplexor, no como un multiplicador.
+    `SW` va en la lista de sensibilidad de `p_color`. Con el LED a 0 °C (solo azul),
+    al conmutar el switch el cambio se ve claramente. La polaridad se eligió para
+    que con el switch abajo `tb_Nexys_PICtop_timing` siga esperando la tabla de ×8.
+    Idea para la memoria: un ciclo de trabajo no equivale a un brillo percibido, y
+    un cambio de intensidad solo se aprecia comparándolo con una referencia al lado.
+  - **Fallo encontrado de paso:** en la versión del commit a39c2b9, la rampa azul era
+    `to_unsigned(10, 8) - t` en vez de `14 - t`. Para t = 11…14 la resta daba la vuelta
+    (10 − 12 = 254) y el azul salía casi al máximo. Corregido a 14.
+  - **Pendiente:** volver a lanzar `tb_Nexys_PICtop_timing` con el `SW(14)` nuevo;
+    decidir si el switch se queda en el diseño final y, si se queda, actualizar los
+    comentarios de la cabecera y de `p_color` (siguen diciendo solo "8 por grado").
 - Pendientes de elegir (ver `MejorasPIC.pdf` y §11 del enunciado): paralelismo en la CPU,
   DMA con RX y TX simultáneas, otros formatos serie…
 
