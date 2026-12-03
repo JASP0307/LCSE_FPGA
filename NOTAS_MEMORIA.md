@@ -4,7 +4,7 @@ Material en bruto para rellenar `LCSE- Plantilla Memoria Final.docx`. Va ordenad
 los apartados de la plantilla. La plantilla pide explicar **cómo** se resolvió cada reto,
 no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 
-Última actualización: 29/11/2026 (mejora 2a: LED tricolor con PWM según T_STAT, verificada en behavioral).
+Última actualización: 03/12/2026 (mejora 1b: análisis de interrupción frente a polling, sin implementar).
 
 ---
 
@@ -15,7 +15,7 @@ no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 | RS‑232 + DMA + RAM | **SÍ** | `tb_DMA_RX` con 0 errores (24/10), prueba en placa con `Nexys_PICtop2` (24/10) y `tb_Terna` con el interbloqueo corregido, 8 casos y 0 errores (23/11) |
 | ALU | **SÍ** | `tb_ALU`: 0 errores de comprobación y 0 de bus (21/11) |
 | Sistema completo sin interrupción | **SÍ** (simulación) | `tb_PICtop`: 29 comandos, 0 errores, también desde el proyecto de Vivado (23/11). Falta en placa |
-| Sistema completo con interrupción | NO (no planteado) | |
+| Sistema completo con interrupción | NO (en análisis, 03/12) | INT de la DMA a la CPU en lugar del polling de NINST; ver 2.4 |
 | Simulación Behavioral funcionando | **SÍ** | `tb_ALU`, `tb_Terna` y `tb_PICtop` sin errores (23/11) |
 | Simulación con retardos funcionando | pendiente | post-PAR prevista para otra sesión |
 | Síntesis sin errores | pendiente | la última síntesis (17/11) fallaba en la ALU, ya corregida |
@@ -386,6 +386,62 @@ Comprobar y comentar:
   - **Pendiente:** volver a lanzar `tb_Nexys_PICtop_timing` con el `SW(14)` nuevo;
     decidir si el switch se queda en el diseño final y, si se queda, actualizar los
     comentarios de la cabecera y de `p_color` (siguen diciendo solo "8 por grado").
+- **Interrupción DMA → CPU en lugar de polling (en análisis, 03/12; sin implementar).**
+  - **Qué es:** no es una mejora, es el reto "Sistema completo con interrupción" de la
+    tabla. La diapositiva "Modificación: uso de interrupción" pide «modificar los
+    ficheros entregados para que el sistema actúe por interrupción en lugar de hacer
+    polling», con una línea nueva DMA → CPU. La mejora 1b del PDF ("interrupciones
+    **adicionales**") son fuentes **además** de esta (watchdog, tiempo entre bytes,
+    displays, prioridades), así que van después.
+  - Pasos del profesor: INT → salvar contexto (ALU: A, B, ACC, Index, flags; CPU: PC,
+    IR, tmp) → INT_Ack → vector → RETI como instrucción tipo 2 → (opcional) máscaras.
+  - **Análisis con números (para explicar en la memoria qué aporta y qué no):**
+    - Bucle de polling `#INIT` (`LD`, `LD`, `CMPL`, `JMPT`): 5 + 5 + 4 + 5 = **19 ciclos**
+      = 0,95 µs a 20 MHz. `CMPL` no tiene operando y se salta `Op_Fetch`.
+    - Peor caso: NINST cambia justo después de leerlo → 14 ciclos que le quedan a la
+      vuelta en curso + 19 de una vuelta completa = **33 ciclos ≈ 1,65 µs**.
+    - Un comando: 3 bytes × 11 bits (8E1: inicio + 8 + paridad + parada) / 115 200 bps
+      ≈ 95,5 µs por byte, **≈ 286 µs** en total.
+    - El polling supone un 0,3 % del tiempo de llegada de un comando (0,6 % en el peor
+      caso). **Conclusión:** la ventaja de la interrupción no está en reaccionar más
+      rápido, sino en **liberar a la CPU**. Solo compensa si el programa principal tiene
+      trabajo propio. Si la CPU espera sin hacer nada (no hay NOP en el ISA: habría que
+      usar un salto a sí misma o un estado de espera), no se gana nada y apenas queda
+      contexto que guardar.
+    - Pendiente: el peor retraso con interrupción (terminar la instrucción en curso
+      hasta `Idle` + los estados del salto al vector).
+  - **Decidido o razonado hasta ahora:**
+    - Fuente de INT: la **DMA**, que es quien sabe que han llegado los 3 bytes.
+    - INT_Ack hace falta: si INT sigue activa tras RETI, la CPU la volvería a atender
+      como si fuera un evento nuevo. Es el mismo handshake que `DMA_RQ`/`DMA_ACK`.
+    - Si INT se mira en `Idle`, IR y tmp no hace falta guardarlos (la instrucción ya
+      terminó). El **PC sí**, siempre: es la dirección de retorno.
+    - El contexto de la ALU necesita operaciones nuevas en `alu_op` (guardar y
+      recuperar). Con un solo juego de registros sombra solo se admite una interrupción
+      a la vez.
+    - La CPU **sí puede escribir en la RAM** sin la DMA (instrucción `WR`, rama `TYPE_3`
+      de `Execute`). Pero de la ALU solo sale ACC al bus (`op_oeacc`), así que guardar
+      A y B en RAM con el ISA actual no es directo.
+    - Restricciones vistas: el programa ocupa **225 de 256 palabras** de ROM; todas las
+      instrucciones `TYPE_2` pasan por `Op_Fetch`; la FIFO de RX del RS232 tiene **16
+      posiciones** (ya es una cola en hardware).
+  - **Opciones estudiadas para darle trabajo de fondo a la CPU:**
+    - *Cola de comandos en RAM* llenada por la rutina: sin confirmar que el problema
+      exista (falta comparar el tiempo de proceso de un comando largo + `Transmit` con
+      los 95,5 µs por byte) y la FIFO de 16 posiciones ya hace de cola.
+    - *Multiplexar los displays por software*: **descartada**. La multiplexación ya la
+      hace el top de placa en hardware (`Nexys_PICtop.vhd`, `contador(16)` alterna
+      segmentos y `AN`). Pasarla a la CPU mueve a software algo que ya funciona, sin
+      ganar nada en el resultado.
+    - *Watchdog*: el caso que resuelve (un comando incompleto deja la DMA a medias y
+      desfasa los siguientes) se arregla con un temporizador **dentro de la DMA** que
+      ponga `cnt` a 0. No necesita a la CPU, así que es una mejora de la DMA y no una
+      interrupción. Solo sería una interrupción adicional si la CPU tuviera que
+      intervenir (por ejemplo, responder `ER`).
+  - **Por decidir:** qué hace el programa principal mientras espera; qué hace la
+    rutina; la secuencia de estados de la CPU desde INT hasta la rutina; dónde se
+    guarda el contexto (sombras o RAM); el código de RETI y su paso por `Op_Fetch`; la
+    dirección del vector; qué hacer si llega INT durante la rutina.
 - Pendientes de elegir (ver `MejorasPIC.pdf` y §11 del enunciado): paralelismo en la CPU,
   DMA con RX y TX simultáneas, otros formatos serie…
 
@@ -429,3 +485,7 @@ Limpieza del 23/11 (el `.xpr` solo contiene ya lo de la 2b):
    duplicado y lo de PICtop2), síntesis, implementación y bitstream.
 5. Simulación post‑síntesis/post‑PAR con `tb_Nexys_PICtop_timing` y prueba en placa con un terminal a
    115200 8E1.
+6. Interrupción DMA → CPU (análisis del 03/12 en 2.4). Seguir por el software: qué
+   líneas de `PIC/PROGRAM` desaparecen, qué queda en el programa principal, dónde
+   empieza y acaba la rutina, qué sustituye a `JMP #INIT` y si NINST sigue haciendo
+   falta. Después, la secuencia de estados de la CPU desde INT hasta la rutina.
