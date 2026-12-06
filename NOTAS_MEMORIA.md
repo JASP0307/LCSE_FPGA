@@ -4,7 +4,7 @@ Material en bruto para rellenar `LCSE- Plantilla Memoria Final.docx`. Va ordenad
 los apartados de la plantilla. La plantilla pide explicar **cómo** se resolvió cada reto,
 no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 
-Última actualización: 03/12/2026 (mejora 1b: análisis de interrupción frente a polling, sin implementar).
+Última actualización: 06/12/2026 (interrupción DMA → CPU: vector con `JMP` a la rutina y alcance de la rutina; sin implementar).
 
 ---
 
@@ -422,6 +422,42 @@ Comprobar y comentar:
     - La CPU **sí puede escribir en la RAM** sin la DMA (instrucción `WR`, rama `TYPE_3`
       de `Execute`). Pero de la ALU solo sale ACC al bus (`op_oeacc`), así que guardar
       A y B en RAM con el ISA actual no es directo.
+    - **Vector (06/12): en la dirección del vector va un `JMP #RUTINA`**, no la rutina
+      misma. La FSM carga en el PC una constante fija (el vector) y la ROM ejecuta ese
+      salto por el camino normal (Idle → Fetch → Decode → Op_Fetch → Execute). Coste:
+      2 palabras de ROM y 5 ciclos más de latencia. A cambio, la rutina puede estar en
+      cualquier sitio y el ensamblador calcula su dirección. Es lo mismo que hacen los
+      PIC de Microchip (vector en 0x0004 con un salto a la rutina).
+    - **Mapa de la ROM (06/12):** en 0x000 un `JMP #MAIN` de arranque, y el vector justo
+      detrás. Como un `JMP` ocupa **2 palabras** (código + dirección), el de arranque
+      llena 0x000–0x001 y el vector queda en **0x002** (`JMP #RUTINA` en 0x002–0x003). El
+      programa principal empieza en 0x004.
+    - **INT_Ack (06/12):** la CPU responde a INT con INT_Ack y la DMA baja INT al verlo,
+      igual que el par `DMA_RQ`/`DMA_ACK` que ya usa para pedir el bus. Lo que resuelve:
+      que la CPU no vea dos veces la misma INT. Lo que no resuelve por sí solo: una INT
+      **nueva** (el siguiente comando completo) mientras la rutina sigue en marcha.
+    - **INT sale de un flag en la DMA, no de un estado nuevo (06/12).** El flag se pone a
+      '1' cuando la DMA completa el comando (`RxWrite` con `cnt = 3`, el mismo ciclo en que
+      escribe 0xFF en 0x03) y se borra con INT_Ack. Así la FSM de la DMA sigue libre para
+      `RX_Empty` y `Send_comm` mientras la CPU tarda en atender.
+    - **Interrupciones deshabilitadas durante la rutina (06/12).** La CPU tiene su propio
+      flag: se activa al aceptar INT y se borra con RETI; mientras está activo, Idle no
+      mira INT. Con el flag de la DMA, una INT que llegue durante la rutina **no se
+      pierde**: queda pendiente y se atiende en el primer Idle después del RETI. Solo cabe
+      una pendiente (el flag es de 1 bit).
+    - **Rutina de atención (06/12):** es el decodificador (`LD .A, [RCBUF0]`…) más todo
+      lo que cuelga de él: `#OUT`, `#SWITCH`, `#LEVER`, `#TEMP`, `#SND`, `#LEVSND`,
+      `#SWSND`, `#TSND`, `#ERR`. Desaparecen las 4 líneas del polling de `#INIT`. La
+      rutina tiene **5 salidas** (`JMP #INIT` en `#OUT`, `#LEVSND`, `#SWSND`, `#TSND` y
+      `#ERR`): todas deben acabar en RETI, directamente o saltando a una salida común.
+    - Aclarado con el profesor (06/12): en este sistema la CPU está casi libre, así que
+      la interrupción tiene un fin **didáctico** (entender el flujo CPU–ROM–DMA), no de
+      rendimiento.
+    - Aclarado (06/12): esperar con una instrucción de espera en hardware **no** ahorra
+      RETI ni cambios en el ensamblador; es todo lo de `JMP #MAIN` más un código y un
+      estado nuevos. Una espera *sin* interrupción (tipo `WFE`: la CPU se para y sigue
+      en la línea siguiente) sí sería más simple, pero no cumple los pasos del profesor
+      (contexto, INT_Ack, vector, RETI).
     - Restricciones vistas: el programa ocupa **225 de 256 palabras** de ROM; todas las
       instrucciones `TYPE_2` pasan por `Op_Fetch`; la FIFO de RX del RS232 tiene **16
       posiciones** (ya es una cola en hardware).
@@ -438,10 +474,73 @@ Comprobar y comentar:
       ponga `cnt` a 0. No necesita a la CPU, así que es una mejora de la DMA y no una
       interrupción. Solo sería una interrupción adicional si la CPU tuviera que
       intervenir (por ejemplo, responder `ER`).
-  - **Por decidir:** qué hace el programa principal mientras espera; qué hace la
-    rutina; la secuencia de estados de la CPU desde INT hasta la rutina; dónde se
-    guarda el contexto (sombras o RAM); el código de RETI y su paso por `Op_Fetch`; la
-    dirección del vector; qué hacer si llega INT durante la rutina.
+    - **Programa principal (06/12): `#MAIN JMP #MAIN`.** No añade instrucciones ni
+      estados; la CPU pasa por Idle cada 5 ciclos, así que ahí es donde ve INT.
+    - **Entrada a la interrupción en un solo estado (06/12).** En el mismo ciclo: activar
+      el flag «en rutina», guardar el PC en su sombra, `Alu_op` de guardar contexto,
+      INT_Ack y cargar el vector en el PC. Ninguna acción depende del resultado de otra y
+      todas se registran en el mismo flanco (como `Fetch`, que ya hace dos a la vez).
+    - **RETI es una instrucción, no un estado (06/12).** Tipo 2 con un código nuevo; se
+      ejecuta como un caso más de `Execute` (PC ← sombra, ALU recupera, flag «en rutina»
+      a 0). `Decode` la manda **directa a `Execute`** sin pasar por `Op_Fetch` (como
+      `LD … .ACC` en el tipo 3): no lleva palabra de relleno, ahorra 5 palabras de ROM y
+      un ciclo por RETI.
+    - **Sombras de la ALU en el proceso `Registers` (06/12)**, que es el que tiene reloj;
+      necesitan valor de reset. Dos operaciones nuevas en `alu_op` (guardar y recuperar).
+    - **Tras el estado de entrada, la CPU va a Idle (06/12)** y desde ahí ejecuta el
+      `JMP #RUTINA` del vector por el camino normal. No sirve ir a `Op_Fetch`: con
+      PC = 0x002 la ROM entrega el código del `JMP` (la dirección está en 0x003) e
+      INS_reg aún tiene la última instrucción del programa principal. En ese Idle no se
+      vuelve a aceptar INT: el flag «en rutina» ya está a 1 y el de la DMA a 0.
+    - **RETI = tipo 2, código `"000010"` (06/12)**, el siguiente libre tras `JMP_UNCOND`
+      y `JMP_COND`.
+    - **Dirección de retorno (06/12):** en Idle `PC_reg` ya apunta a la siguiente
+      instrucción. Con `#MAIN JMP #MAIN`, el `Execute` del `JMP` acaba de cargar
+      PC = `#MAIN` (0x004), así que la sombra siempre guarda 0x004 y RETI vuelve al
+      bucle. En general guardaría la instrucción que quedaba por ejecutar.
+    - **Estilo de las sombras en la ALU (06/12):** mismo patrón que el resto, con señales
+      `res_` propias y valores por defecto en `Operaciones`; `Registers` solo copia.
+    - **`DMA_RQ` frente a INT (06/12), no se sustituyen.** `DMA_RQ`/`DMA_ACK` es
+      **arbitraje del bus**: la DMA pide la RAM para escribir un byte (3 veces por
+      comando) y la CPU solo se aparta, sin cambiar de programa. INT/INT_Ack es un
+      **aviso de evento**: «hay un comando completo» (1 vez por comando) y la CPU cambia
+      de programa. Sin `DMA_RQ`, DMA y CPU conducirían la RAM a la vez (la rutina la usa
+      mucho). Equivalen a HOLD/HLDA e INTR/INTA del 8086. El tercer par es
+      `Send_comm`/`READY` (la CPU ordena a la DMA transmitir).
+    - **Análisis de la coincidencia `DMA_RQ` + INT en Idle (06/12).** Si coinciden, el
+      `DMA_RQ` es el **primer byte del comando siguiente** (los 3 del actual ya se
+      escribieron; `cnt` vuelve a 0, así que va a `RCBUF0`). `RCBUF0`–`RCBUF2` guardan
+      en ese momento justo el comando que levantó INT, que es el correcto. El riesgo es
+      el contrario: que el byte nuevo **sobrescriba `RCBUF0` antes de que la rutina lo
+      lea** y se mezcle la letra del comando nuevo con los parámetros del anterior. La
+      prioridad **no lo evita**: con `DMA_RQ` primero se sobrescribe ya; con INT primero,
+      se sobrescribe en el Idle siguiente (el del `JMP` del vector), antes del
+      `LD .A, [RCBUF0]`. El problema de fondo es que hay un **único buffer** de
+      recepción. En la práctica no ocurre: los bytes llegan cada 95,5 µs, la CPU acepta
+      INT en ≤ 5 ciclos desde `#MAIN` y lee los 3 buffers en pocos µs; haría falta una
+      INT pendiente durante ~95 µs. El sistema no se bloquea gracias a la comprobación
+      de `Send_comm` en `RxBusReq` (interbloqueo corregido el 23/11).
+    - **Prioridad en Idle (06/12): primero `DMA_RQ`, luego INT.** Una transferencia de la
+      DMA dura pocos ciclos y no cambia de programa; retrasar la rutina esos ciclos no
+      cuesta nada, mientras que hacer esperar a la DMA toda la rutina sí. Además mantiene
+      el orden que ya tenía `Idle` (INT se añade como una rama más después de `DMA_RQ`).
+      Es el criterio habitual: la DMA va por delante de las interrupciones.
+    - **NINST se elimina (06/12).** Con INT/INT_Ack nadie lee 0x03, y la función de «no
+      atender dos veces el mismo comando» la cumplen INT_Ack (borra el flag de la DMA) y
+      el flag «en rutina» de la CPU. Ahorro: el ciclo extra de `RxWrite` con `cnt = 3` en
+      la DMA (ya no escribe 0xFF) y en la rutina `LD .ACC, X00` + `WR NINST` =
+      **4 palabras de ROM** (cada una lleva operando) y 10 ciclos por comando. El flag de
+      INT pasa a activarse al escribir el **tercer byte**; hay que revisar `cnt` (rango y
+      vuelta a 0) porque hoy depende del valor 3.
+    - **`cnt` y el flag sin NINST (07/12).** `cnt` cuenta 0–2. El flag se activa con
+      `PresentState = RxWrite` **y** `cnt = 2` (solo `cnt = 2` no basta: vale 2 también
+      entre el segundo y el tercer byte). `cnt` vuelve a 0 en el flanco que cierra ese
+      `RxWrite`, no «siempre que valga 2» fuera de `RxWrite` (como hace hoy con el 3), o
+      el tercer byte acabaría en `RCBUF0`. `RxWrite` pasa siempre a `RcvDone`.
+  - **Diseño cerrado (06/12); siguiente paso: escribir el VHDL** (`PIC_pkg`, `CPU`, `ALU`,
+    `DMA`, lo hace el usuario) y, por parte de Claude, `RETI` en `pic_asm.py`, el
+    `PROGRAM` nuevo (`JMP #MAIN` en 0x000, vector en 0x002, `#MAIN JMP #MAIN`, rutina con
+    RETI) y un testbench del flujo completo.
 - Pendientes de elegir (ver `MejorasPIC.pdf` y §11 del enunciado): paralelismo en la CPU,
   DMA con RX y TX simultáneas, otros formatos serie…
 
