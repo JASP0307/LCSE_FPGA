@@ -21,7 +21,9 @@
 --   on_ISR) y de PICtop (INT, INT_ACK).
 --
 -- Casos:
---   1. Estado tras reset: switches = 0x00, displays "24", ST? -> "24"
+--   1. Estado tras reset: switches = 0x00, displays "24", ST? -> "24";
+--      con Disp_F = '1' los displays muestran "75" (0x32) y Temp_stat sigue
+--      en 0x24
 --   2. Interruptores: I41, I71, I40 -> OK y switches; I81, I42, I4X, IX1 -> ER
 --      sin cambios
 --   3. Lectura de interruptores: SI7 -> S1, SI4 -> S0, SI8 -> ER
@@ -60,7 +62,8 @@ architecture TestBench of tb_PICtop is
       switches : out std_logic_vector(7 downto 0);
       Temp_L   : out std_logic_vector(6 downto 0);
       Temp_H   : out std_logic_vector(6 downto 0);
-      Temp_stat : out std_logic_vector(7 downto 0));   -- T_STAT en BCD (LED RGB)
+      Temp_stat : out std_logic_vector(7 downto 0);    -- T_STAT en BCD (LED RGB)
+      Disp_F    : in  std_logic);                      -- '1': displays con 0x32 (F)
   end component;
 
   constant T_CLK      : time := 50 ns;          -- 20 MHz
@@ -84,6 +87,16 @@ architecture TestBench of tb_PICtop is
     return H(to_integer(unsigned(v(7 downto 4))) + 1) &
            H(to_integer(unsigned(v(3 downto 0))) + 1);
   end hex;
+
+  -- Direccion de la ROM (PC de 9 bits) en hexadecimal, 3 cifras
+  function hex9 (v : std_logic_vector(8 downto 0)) return string is
+    constant H : string(1 to 16) := "0123456789ABCDEF";
+  begin
+    if Is_X(v) then
+      return "???";
+    end if;
+    return H(to_integer(unsigned(v(8 downto 8))) + 1) & hex(v(7 downto 0));
+  end hex9;
 
   -- Byte recibido como texto: el caracter si es imprimible, si no 0xNN
   function show (v : std_logic_vector(7 downto 0)) return string is
@@ -116,6 +129,8 @@ architecture TestBench of tb_PICtop is
   signal switches : std_logic_vector(7 downto 0);
   signal Temp_H   : std_logic_vector(6 downto 0);
   signal Temp_L   : std_logic_vector(6 downto 0);
+  signal Temp_stat : std_logic_vector(7 downto 0);
+  signal Disp_F   : std_logic := '0';
 
   -- Bytes que salen por RS232_TX, en orden
   signal tx_log : byte_array(0 to 127) := (others => (others => '0'));
@@ -140,7 +155,8 @@ begin  -- TestBench
       switches => switches,
       Temp_H   => Temp_H,
       Temp_L   => Temp_L,
-      Temp_stat => open);
+      Temp_stat => Temp_stat,
+      Disp_F   => Disp_F);
 
 -----------------------------------------------------------------------------
 -- Reset & clock generator
@@ -286,8 +302,8 @@ begin  -- TestBench
   p_int_monitor : process
     alias int_s    is << signal .tb_PICtop.UUT.INT       : std_logic >>;
     alias int_ack  is << signal .tb_PICtop.UUT.INT_ACK   : std_logic >>;
-    alias pc       is << signal .tb_PICtop.UUT.CPU_PHY.PC_reg        : std_logic_vector(7 downto 0) >>;
-    alias pc_bk    is << signal .tb_PICtop.UUT.CPU_PHY.PC_reg_backup : std_logic_vector(7 downto 0) >>;
+    alias pc       is << signal .tb_PICtop.UUT.CPU_PHY.PC_reg        : std_logic_vector(8 downto 0) >>;
+    alias pc_bk    is << signal .tb_PICtop.UUT.CPU_PHY.PC_reg_backup : std_logic_vector(8 downto 0) >>;
     alias on_isr   is << signal .tb_PICtop.UUT.CPU_PHY.on_ISR        : std_logic >>;
     alias addr_mem is << signal .tb_PICtop.UUT.address_mem  : std_logic_vector(7 downto 0) >>;
     alias we_mem   is << signal .tb_PICtop.UUT.write_en_mem : std_logic >>;
@@ -311,23 +327,23 @@ begin  -- TestBench
       wait until rising_edge(Clk);
       -- Lo que dejo el flanco anterior, si fue el que cerro ISR_CALL
       if after_ack then
-        if pc /= X"02" then
-          bad("tras INT_ACK el PC vale " & hex(pc) & ", no el vector 02");
+        if unsigned(pc) /= 16#002# then
+          bad("tras INT_ACK el PC vale " & hex9(pc) & ", no el vector 002");
         end if;
         if on_isr /= '1' then
           bad("tras INT_ACK on_ISR no vale '1'");
         end if;
-        if pc_bk /= X"04" then
-          bad("tras INT_ACK la sombra del PC vale " & hex(pc_bk) &
-              ", no 04 (#MAIN)");
+        if unsigned(pc_bk) /= 16#004# then
+          bad("tras INT_ACK la sombra del PC vale " & hex9(pc_bk) &
+              ", no 004 (#MAIN)");
         end if;
         after_ack := false;
       end if;
       -- RETI: on_ISR baja y el PC vuelve a #MAIN
       if prev_on = '1' and on_isr = '0' then
         retis := retis + 1;
-        if pc /= X"04" then
-          bad("tras RETI el PC vale " & hex(pc) & ", no 04 (#MAIN)");
+        if unsigned(pc) /= 16#004# then
+          bad("tras RETI el PC vale " & hex9(pc) & ", no 004 (#MAIN)");
         end if;
       end if;
       -- INT_ACK: estado de entrada (ISR_CALL)
@@ -351,7 +367,7 @@ begin  -- TestBench
       end if;
       -- Fuera de la rutina solo se ejecutan el arranque y #MAIN
       if on_isr = '0' and not Is_X(pc) and unsigned(pc) > 16#06# then
-        bad("fuera de la rutina el PC vale " & hex(pc));
+        bad("fuera de la rutina el PC vale " & hex9(pc));
       end if;
       -- NINST ha desaparecido: nadie escribe en 0x03
       if we_mem = '1' and addr_mem = X"03" then
@@ -452,6 +468,15 @@ begin  -- TestBench
     wait for 2 us;                      -- la FIFO sale de su reset sincrono
     check_switches(X"00", "Tras reset");
     check_disp(2, 4, "Tras reset (T_STAT = 0x24)");
+    -- Disp_F elige el registro de los displays; el LED sigue con T_STAT
+    Disp_F <= '1';
+    wait for 1 us;
+    check_disp(7, 5, "Tras reset con Disp_F = '1' (0x32 = 0x75)");
+    check(Temp_stat = X"24", "Con Disp_F = '1' Temp_stat vale " &
+          hex(Temp_stat) & ", no 24 (el LED no depende de Disp_F)");
+    Disp_F <= '0';
+    wait for 1 us;
+    check_disp(2, 4, "Tras volver a Disp_F = '0'");
     cmd("ST?", "24");
 
     ---------------------------------------------------------------------------

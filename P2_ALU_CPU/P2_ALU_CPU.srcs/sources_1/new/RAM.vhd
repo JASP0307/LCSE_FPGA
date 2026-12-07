@@ -21,7 +21,8 @@ port (
    Switches : out   std_logic_vector(7 downto 0);
    Temp_L   : out   std_logic_vector(6 downto 0);
    Temp_H   : out   std_logic_vector(6 downto 0);
-   Temp_stat    : out   std_logic_vector(7 downto 0));
+   Temp_stat    : out   std_logic_vector(7 downto 0);
+   Disp_F   : in    std_logic);
 end RAM;
 
 architecture structural of RAM is
@@ -37,7 +38,8 @@ architecture structural of RAM is
         Switches : out   std_logic_vector(7 downto 0);
         Temp_L   : out   std_logic_vector(6 downto 0);
         Temp_H   : out   std_logic_vector(6 downto 0);
-        Temp_stat    : out   std_logic_vector(7 downto 0));
+        Temp_stat    : out   std_logic_vector(7 downto 0);
+        Disp_F   : in    std_logic);
     end component;
     
     component gp_ram
@@ -84,7 +86,8 @@ begin
       Switches => Switches,
       Temp_L   => Temp_L,
       Temp_H   => Temp_H,
-      Temp_stat => Temp_stat);
+      Temp_stat => Temp_stat,
+      Disp_F   => Disp_F);
 
   -----------------------------------------------------------------------
   -- Memoria de proposito general (0x40 .. 0xFF)

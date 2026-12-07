@@ -82,7 +82,9 @@ architecture TestBench of tb_Terna is
       DMA_RQ    : out   std_logic;
       DMA_ACK   : in    std_logic;
       Send_comm : in    std_logic;
-      READY     : out   std_logic);
+      READY     : out   std_logic;
+      INT       : out   std_logic;
+      INT_ACK   : in    std_logic);
   end component;
 
   component RAM
@@ -96,7 +98,8 @@ architecture TestBench of tb_Terna is
       Switches : out   std_logic_vector(7 downto 0);
       Temp_L   : out   std_logic_vector(6 downto 0);
       Temp_H   : out   std_logic_vector(6 downto 0);
-      Temp_stat : out  std_logic_vector(7 downto 0));  -- T_STAT en BCD (LED RGB)
+      Temp_stat : out  std_logic_vector(7 downto 0);  -- T_STAT en BCD (LED RGB)
+      Disp_F    : in   std_logic);
   end component;
 
 -------------------------------------------------------------------------------
@@ -246,7 +249,9 @@ begin  -- TestBench
       DMA_RQ    => DMA_RQ,
       DMA_ACK   => DMA_ACK,
       Send_comm => Send_comm,
-      READY     => READY);
+      READY     => READY,
+      INT       => open,
+      INT_ACK   => '0');
 
   MEM: RAM
     port map (
@@ -259,7 +264,8 @@ begin  -- TestBench
       Switches => Switches,
       Temp_L   => Temp_L,
       Temp_H   => Temp_H,
-      Temp_stat => open);
+      Temp_stat => open,
+      Disp_F    => '0');
 
 -----------------------------------------------------------------------------
 -- Arbitraje del bus: la DMA lo controla cuando la CPU se lo concede

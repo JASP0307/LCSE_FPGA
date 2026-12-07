@@ -34,15 +34,17 @@ architecture Behavioral of CPU is
 		type State is (Idle, Fetch, Op_Fetch, Decode, Execute, Receive, Transmit, ISR_CALL);
 
 		signal current_state, next_state: State;
-		signal PC_reg, INS_reg, TMP_reg: std_logic_vector(7 downto 0);
-		signal PC_reg_tmp, INS_reg_tmp, TMP_reg_tmp: std_logic_vector(7 downto 0);
-		signal PC_reg_backup : std_logic_vector(7 downto 0);
-		signal PC_reg_backup_tmp : std_logic_vector(7 downto 0);
+		signal PC_reg, TMP_reg: std_logic_vector(8 downto 0);
+		signal INS_reg: std_logic_vector(7 downto 0);
+		signal PC_reg_tmp, TMP_reg_tmp: std_logic_vector(8 downto 0);
+		signal INS_reg_tmp: std_logic_vector(7 downto 0);
+		signal PC_reg_backup : std_logic_vector(8 downto 0);
+		signal PC_reg_backup_tmp : std_logic_vector(8 downto 0);
 		signal on_ISR : std_logic;
 		signal on_ISR_tmp : std_logic;
 begin
 
-ROM_Addr <= "0000" & PC_reg;
+ROM_Addr <= "000" & PC_reg;
 
 process(current_state, FlagZ, Index_Reg, DMA_RQ, DMA_READY, ROM_Data, PC_reg, INS_reg, TMP_reg, PC_reg_backup, on_ISR, INT)
 begin
@@ -74,7 +76,7 @@ begin
 
 			when ISR_CALL =>
 				PC_reg_backup_tmp <= PC_reg;
-				PC_reg_tmp <= x"02";
+				PC_reg_tmp <= "000000010"; -- ISR address
 				Alu_op <= op_alubackup;
 				INT_ACK <= '1';
 				on_ISR_tmp <= '1';
@@ -113,7 +115,7 @@ begin
 				end case;
 
 			when Op_Fetch =>
-					TMP_reg_tmp <= ROM_Data(7 downto 0);
+					TMP_reg_tmp <= ROM_Data(8 downto 0);
 					PC_reg_tmp <= PC_reg+1;
 					next_state <= Execute;
 

@@ -36,6 +36,10 @@ Interrupción: RETI es tipo 2 con la constante RETI de PIC_pkg ("000010") y
 ocupa una sola palabra (la CPU no pasa por Op_Fetch). Si el programa define la
 etiqueta #VECTOR, tiene que caer en VECTOR_ADDR, la dirección fija que la CPU
 carga en el PC al aceptar INT.
+
+Tamaño: el PC es de 9 bits, así que caben 512 palabras (0x000-0x1FF) y los
+destinos de salto llegan a 0x1FF. Los datos de LD/WR siguen siendo de 8 bits
+(bus de datos), y uno mayor de 0xFF da error.
 """
 
 import argparse
@@ -74,7 +78,8 @@ JUMPS = {
 
 REGS = {".A": "DST_A", ".B": "DST_B", ".INDEX": "DST_INDX", ".ACC": "DST_ACC"}
 
-MAX_WORDS = 256  # el PC de la CPU es de 8 bits (ROM_Addr <= "0000" & PC_reg)
+MAX_WORDS = 512  # el PC de la CPU es de 9 bits (ROM_Addr <= "000" & PC_reg)
+MAX_DATA = 0xFF   # los datos (LD/WR) van por el bus de 8 bits: TMP_reg(7 downto 0)
 
 VECTOR_ADDR = 0x002  # vector de interrupción: la CPU carga esta dirección en el PC
 
@@ -114,6 +119,13 @@ def resolve_value(tok, consts, lineno):
         raise AsmError(f"línea {lineno}: '{tok}' no es una constante definida ni un número")
     check_range(lit[0], f"línea {lineno}")
     return lit
+
+
+def check_data(val, tok, lineno):
+    """Operando de LD/WR: viaja por el bus de datos, de 8 bits."""
+    if val > MAX_DATA:
+        raise AsmError(f"línea {lineno}: el dato '{tok}' = 0x{val:X} no cabe en 8 bits "
+                       f"(bus de datos)")
 
 
 def data_word(val, fmt):
@@ -258,6 +270,7 @@ def encode(mnem, ops, consts, labels, lineno):
         else:
             source = "SRC_MEM" if is_mem else "SRC_CONSTANT"
         val, fmt = resolve_value(inner, consts, lineno)
+        check_data(val, inner, lineno)
         return [f'X"0" & TYPE_3 & LD & {source} & {REGS[dst]}', data_word(val, fmt)]
 
     if mnem in ("WR", "WRI"):
@@ -266,6 +279,7 @@ def encode(mnem, ops, consts, labels, lineno):
         nops(1)
         inner, _ = strip_brackets(ops[0])
         val, fmt = resolve_value(inner, consts, lineno)
+        check_data(val, inner, lineno)
         dst = "DST_MEM" if mnem == "WR" else "DST_INDXD_MEM"
         return [f'X"0" & TYPE_3 & WR & SRC_ACC & {dst}', data_word(val, fmt)]
 
@@ -276,7 +290,7 @@ def assemble(text):
     consts, labels, instrs, size = parse_source(text)
     if size > MAX_WORDS:
         raise AsmError(f"el programa ocupa {size} palabras y solo caben {MAX_WORDS} "
-                       f"(PC de 8 bits)")
+                       f"(PC de 9 bits)")
     if "VECTOR" in labels and labels["VECTOR"][0] != VECTOR_ADDR:
         addr, lineno = labels["VECTOR"]
         raise AsmError(f"línea {lineno}: #VECTOR cae en 0x{addr:03X}, pero la CPU salta "

@@ -25,6 +25,7 @@ PACKAGE PIC_pkg IS
   constant LEVER_BASE        : std_logic_vector(7 downto 0) := X"20";
   constant CAL_OP            : std_logic_vector(7 downto 0) := X"30";
   constant T_STAT            : std_logic_vector(7 downto 0) := X"31";
+  constant T_FAH             : std_logic_vector(7 downto 0) := X"32";   
   constant GP_RAM_BASE       : std_logic_vector(7 downto 0) := X"40";
 
 -------------------------------------------------------------------------------
