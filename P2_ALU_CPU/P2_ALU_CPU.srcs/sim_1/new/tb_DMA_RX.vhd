@@ -6,20 +6,28 @@
 --   RS232_TX (8E1) <-- RS232top                 <-- DMA <-- RAM
 --
 -- El TB hace de CPU: concede los buses (DMA_ACK), lanza los envios
--- (Send_comm) y, cuando la DMA no tiene los buses, lee/escribe la RAM.
+-- (Send_comm), atiende la interrupcion (INT_ACK) y, cuando la DMA no tiene
+-- los buses, lee/escribe la RAM.
+-- Version con interrupcion: la DMA ya no escribe 0xFF en NEW_INST (0x03);
+-- al escribir el tercer byte de un comando activa un flag que sale por INT
+-- y que solo se borra con INT_ACK.
 -- Monitores:
 --   p_monitor    : cada escritura de la DMA en la RAM contra EXPECTED
 --   p_tx_monitor : cada trama que sale por RS232_TX contra EXPECTED_TX
---   p_protocol   : bus, FIFO y handshake Valid_D/ACK (Figura 3)
+--   p_protocol   : bus, FIFO, handshake Valid_D/ACK (Figura 3) e INT:
+--                  sube solo el ciclo siguiente a escribir RCBUF2 y baja
+--                  solo el ciclo siguiente a INT_ACK
 --
 -- Casos:
---   1. Estado tras reset
---   2. Comando "I41" con DMA_ACK rapido
+--   1. Estado tras reset (INT = '0')
+--   2. Comando "I41" con DMA_ACK rapido; INT se mantiene hasta INT_ACK
 --   3. Comando "T23" con DMA_ACK retrasado (3 bytes acumulados en la FIFO)
 --   4. Comando "A35" a continuacion (cnt debe volver a 0x00)
 --   5. SEND "OK"
 --   6. SEND "A5" seguido, con el transmisor aun ocupado
 --   7. Comando "I70" por RX mientras hay un SEND ("TX") en curso
+--   8. INT pendiente sin atender: la DMA sigue transmitiendo ("ER") y
+--      recibiendo ("SA1"); INT no sube dos veces (flag de 1 bit)
 --
 -- Ejecutar con "run all": el reloj se detiene solo al terminar.
 -------------------------------------------------------------------------------
@@ -70,7 +78,9 @@ architecture TestBench of tb_DMA_RX is
       DMA_RQ    : out   std_logic;
       DMA_ACK   : in    std_logic;
       Send_comm : in    std_logic;
-      READY     : out   std_logic);
+      READY     : out   std_logic;
+      INT       : out   std_logic;
+      INT_ACK   : in    std_logic);
   end component;
 
   component RAM
@@ -83,7 +93,8 @@ architecture TestBench of tb_DMA_RX is
       Databus  : inout std_logic_vector(7 downto 0);
       Switches : out   std_logic_vector(7 downto 0);
       Temp_L   : out   std_logic_vector(6 downto 0);
-      Temp_H   : out   std_logic_vector(6 downto 0));
+      Temp_H   : out   std_logic_vector(6 downto 0);
+      Temp_stat : out  std_logic_vector(7 downto 0));
   end component;
 
 -------------------------------------------------------------------------------
@@ -96,19 +107,29 @@ architecture TestBench of tb_DMA_RX is
   end record;
   type wr_array is array (natural range <>) of wr_t;
 
-  constant EXPECTED : wr_array(0 to 15) := (
+  -- Sin NEW_INST: tres escrituras por comando
+  constant EXPECTED : wr_array(0 to 17) := (
     -- Caso 2: "I41"
     (DMA_RX_BUFFER_MSB, X"49"), (DMA_RX_BUFFER_MID, X"34"),
-    (DMA_RX_BUFFER_LSB, X"31"), (NEW_INST, X"FF"),
+    (DMA_RX_BUFFER_LSB, X"31"),
     -- Caso 3: "T23"
     (DMA_RX_BUFFER_MSB, X"54"), (DMA_RX_BUFFER_MID, X"32"),
-    (DMA_RX_BUFFER_LSB, X"33"), (NEW_INST, X"FF"),
+    (DMA_RX_BUFFER_LSB, X"33"),
     -- Caso 4: "A35"
     (DMA_RX_BUFFER_MSB, X"41"), (DMA_RX_BUFFER_MID, X"33"),
-    (DMA_RX_BUFFER_LSB, X"35"), (NEW_INST, X"FF"),
+    (DMA_RX_BUFFER_LSB, X"35"),
     -- Caso 7: "I70"
     (DMA_RX_BUFFER_MSB, X"49"), (DMA_RX_BUFFER_MID, X"37"),
-    (DMA_RX_BUFFER_LSB, X"30"), (NEW_INST, X"FF"));
+    (DMA_RX_BUFFER_LSB, X"30"),
+    -- Caso 8: "ST0" y "SA1" con INT pendiente
+    (DMA_RX_BUFFER_MSB, X"53"), (DMA_RX_BUFFER_MID, X"54"),
+    (DMA_RX_BUFFER_LSB, X"30"),
+    (DMA_RX_BUFFER_MSB, X"53"), (DMA_RX_BUFFER_MID, X"41"),
+    (DMA_RX_BUFFER_LSB, X"31"));
+
+  -- Flancos de subida de INT esperados: uno por comando atendido. En el
+  -- caso 8 "SA1" llega con INT ya a '1', asi que no hay flanco nuevo.
+  constant EXPECTED_INT : natural := 5;
 
 -------------------------------------------------------------------------------
 -- Bytes que se esperan por la linea RS232_TX, en orden
@@ -116,10 +137,11 @@ architecture TestBench of tb_DMA_RX is
 
   type byte_array is array (natural range <>) of std_logic_vector(7 downto 0);
 
-  constant EXPECTED_TX : byte_array(0 to 5) := (
+  constant EXPECTED_TX : byte_array(0 to 7) := (
     X"4F", X"4B",                       -- Caso 5: "OK"
     X"41", X"35",                       -- Caso 6: "A5"
-    X"54", X"58");                      -- Caso 7: "TX"
+    X"54", X"58",                       -- Caso 7: "TX"
+    X"45", X"52");                      -- Caso 8: "ER"
 
   constant T_CLK      : time := 50 ns;          -- 20 MHz
   constant BIT_PERIOD : time := 173 * T_CLK;    -- 8.65 us, igual que P1
@@ -162,6 +184,8 @@ architecture TestBench of tb_DMA_RX is
   signal DMA_ACK      : std_logic := '0';
   signal Send_comm    : std_logic := '0';
   signal READY        : std_logic;
+  signal INT          : std_logic;
+  signal INT_ACK      : std_logic := '0';
   signal dma_owns     : std_logic;      -- la DMA tiene los buses
 
   -- Lado bus del modelo de CPU
@@ -180,6 +204,7 @@ architecture TestBench of tb_DMA_RX is
   signal Switches : std_logic_vector(7 downto 0);
   signal Temp_L   : std_logic_vector(6 downto 0);
   signal Temp_H   : std_logic_vector(6 downto 0);
+  signal Temp_stat : std_logic_vector(7 downto 0);
 
   -- Control del TB
   signal ack_delay : natural := 2;      -- ciclos entre DMA_RQ y DMA_ACK
@@ -189,6 +214,8 @@ architecture TestBench of tb_DMA_RX is
   signal err_proto : natural := 0;
   signal err_txp   : natural := 0;      -- protocolo Valid_D/ACK
   signal err_tx    : natural := 0;      -- tramas de RS232_TX
+  signal err_int   : natural := 0;      -- protocolo INT/INT_ACK
+  signal int_rises : natural := 0;      -- flancos de subida de INT
 
 begin  -- TestBench
 
@@ -226,7 +253,9 @@ begin  -- TestBench
       DMA_RQ    => DMA_RQ,
       DMA_ACK   => DMA_ACK,
       Send_comm => Send_comm,
-      READY     => READY);
+      READY     => READY,
+      INT       => INT,
+      INT_ACK   => INT_ACK);
 
   MEM: RAM
     port map (
@@ -238,7 +267,8 @@ begin  -- TestBench
       Databus  => Databus,
       Switches => Switches,
       Temp_L   => Temp_L,
-      Temp_H   => Temp_H);
+      Temp_H   => Temp_H,
+      Temp_stat => Temp_stat);
 
 -----------------------------------------------------------------------------
 -- Arbitraje del bus: la DMA lo controla cuando la CPU se lo concede
@@ -373,8 +403,13 @@ begin  -- TestBench
 
   p_protocol : process (Clk)
     variable prev_read : std_logic := '0';
+    variable prev_int  : std_logic := '0';
+    variable prev_ack  : std_logic := '0';
+    variable prev_wr3  : boolean   := false;  -- escribio RCBUF2 el ciclo anterior
     variable errs      : natural   := 0;
     variable errs_tx   : natural   := 0;
+    variable errs_int  : natural   := 0;
+    variable rises     : natural   := 0;
   begin
     if rising_edge(Clk) and Reset = '1' then
       -- Recepcion y bus
@@ -408,9 +443,41 @@ begin  -- TestBench
         report "Valid_D activo sin Send_comm" severity error;
         errs_tx := errs_tx + 1;
       end if;
+      -- Interrupcion: INT es un registro que se activa en el flanco que
+      -- cierra el RxWrite del tercer byte y se borra con INT_ACK
+      if INT /= '0' and INT /= '1' then
+        report "INT no vale '0' ni '1'" severity error;
+        errs_int := errs_int + 1;
+      end if;
+      if INT = '1' and prev_int = '0' then
+        rises := rises + 1;
+        report "INT sube (comando completo " & integer'image(rises) & ")";
+        if not prev_wr3 then
+          report "INT sube sin haber escrito el tercer byte (RCBUF2)" severity error;
+          errs_int := errs_int + 1;
+        end if;
+      end if;
+      if prev_wr3 and INT /= '1' then
+        report "INT no sube tras escribir el tercer byte" severity error;
+        errs_int := errs_int + 1;
+      end if;
+      if INT = '0' and prev_int = '1' and prev_ack = '0' then
+        report "INT baja sin INT_ACK" severity error;
+        errs_int := errs_int + 1;
+      end if;
+      if prev_ack = '1' and INT /= '0' then
+        report "INT no baja tras INT_ACK" severity error;
+        errs_int := errs_int + 1;
+      end if;
+      prev_wr3  := DMA_ACK = '1' and dma_Write_en = '1'
+                   and dma_Address = DMA_RX_BUFFER_LSB;
+      prev_int  := INT;
+      prev_ack  := INT_ACK;
       prev_read := Data_read;
       err_proto <= errs;
       err_txp   <= errs_tx;
+      err_int   <= errs_int;
+      int_rises <= rises;
     end if;
   end process;
 
@@ -493,16 +560,22 @@ begin  -- TestBench
       check(READY = '1', "READY no vuelve a '1' tras recibir");
     end wait_writes;
 
-    -- Comprueba el buffer RX como lo haria el programa y limpia NEW_INST
-    procedure check_buffer (b0, b1, b2 : std_logic_vector(7 downto 0)) is
+    -- Atiende la interrupcion como la CPU: comprueba que INT esta pendiente,
+    -- da INT_ACK un ciclo (estado de entrada) y lee el buffer RX como la
+    -- rutina. La direccion 0x03 ya no la toca nadie.
+    procedure attend (b0, b1, b2 : std_logic_vector(7 downto 0)) is
     begin
+      check(INT = '1', "No hay INT pendiente al atender el comando");
+      wait until falling_edge(Clk);
+      INT_ACK <= '1';
+      wait until falling_edge(Clk);
+      INT_ACK <= '0';
+      check(INT = '0', "INT sigue a '1' tras INT_ACK");
       cpu_read(DMA_RX_BUFFER_MSB, b0);
       cpu_read(DMA_RX_BUFFER_MID, b1);
       cpu_read(DMA_RX_BUFFER_LSB, b2);
-      cpu_read(NEW_INST, X"FF");
-      cpu_write(NEW_INST, X"00");
       cpu_read(NEW_INST, X"00");
-    end check_buffer;
+    end attend;
 
     -- Instruccion SEND, primera mitad: carga el buffer TX y sube Send_comm
     procedure start_send (b0, b1 : std_logic_vector(7 downto 0)) is
@@ -551,6 +624,7 @@ begin  -- TestBench
     check(Valid_D = '1', "Valid_D /= '1' en reset");
     check(Databus = "ZZZZZZZZ", "Databus no esta en 'Z' en reset");
     check(READY = '1', "READY /= '1' en reposo");
+    check(INT = '0', "INT /= '0' en reset");
     wait until Reset = '1';
     wait for 2 us;                      -- la FIFO sale de su reset sincrono
 
@@ -559,9 +633,13 @@ begin  -- TestBench
     ack_delay <= 2;
     SendByte(RS232_RX, X"49");          -- 'I'
     SendByte(RS232_RX, X"34");          -- '4'
+    check(INT = '0', "INT activa con solo dos bytes recibidos");
     SendByte(RS232_RX, X"31");          -- '1'
-    wait_writes(4, 200 us);
-    check_buffer(X"49", X"34", X"31");
+    wait_writes(3, 200 us);
+    check(INT = '1', "INT no se activa tras el tercer byte");
+    wait for 50 us;                     -- es un flag, no un pulso
+    check(INT = '1', "INT se borra sola, sin INT_ACK");
+    attend(X"49", X"34", X"31");
     -- La DMA no debe tocar los registros de perifericos
     check(Switches = X"00", "Switches cambiado por la DMA");
     check(Temp_H = "1011011", "Temp_H /= '2' (T_STAT de reset = 0x24)");
@@ -573,8 +651,8 @@ begin  -- TestBench
     SendByte(RS232_RX, X"54");          -- 'T'
     SendByte(RS232_RX, X"32");          -- '2'
     SendByte(RS232_RX, X"33");          -- '3'
-    wait_writes(8, 1 ms);
-    check_buffer(X"54", X"32", X"33");
+    wait_writes(6, 1 ms);
+    attend(X"54", X"32", X"33");
 
     ---------------------------------------------------------------------------
     report "CASO 4: comando A35 a continuacion";
@@ -582,8 +660,8 @@ begin  -- TestBench
     SendByte(RS232_RX, X"41");          -- 'A'
     SendByte(RS232_RX, X"33");          -- '3'
     SendByte(RS232_RX, X"35");          -- '5'
-    wait_writes(12, 200 us);
-    check_buffer(X"41", X"33", X"35");
+    wait_writes(9, 200 us);
+    attend(X"41", X"33", X"35");
 
     ---------------------------------------------------------------------------
     report "CASO 5: SEND OK";
@@ -608,11 +686,32 @@ begin  -- TestBench
     SendByte(RS232_RX, X"49");          -- 'I'
     SendByte(RS232_RX, X"37");          -- '7'
     SendByte(RS232_RX, X"30");          -- '0'
-    check(wr_idx = 12, "La DMA atiende RX mientras Send_comm = '1'");
+    check(wr_idx = 9, "La DMA atiende RX mientras Send_comm = '1'");
     end_send(300 us);
-    wait_writes(16, 200 us);
-    check_buffer(X"49", X"37", X"30");
+    wait_writes(12, 200 us);
+    attend(X"49", X"37", X"30");
     wait_tx(6, 300 us);
+
+    ---------------------------------------------------------------------------
+    report "CASO 8: INT pendiente sin atender no bloquea la DMA";
+    SendByte(RS232_RX, X"53");          -- 'S'
+    SendByte(RS232_RX, X"54");          -- 'T'
+    SendByte(RS232_RX, X"30");          -- '0'
+    wait_writes(15, 200 us);
+    check(INT = '1', "INT no se activa con ST0");
+    -- Transmision con INT pendiente
+    start_send(X"45", X"52");           -- 'E', 'R'
+    end_send(300 us);
+    wait_tx(8, 300 us);
+    check(INT = '1', "INT se pierde durante una transmision");
+    -- Recepcion de otro comando con INT pendiente: se escribe igual y el
+    -- flag sigue a '1' (no hay segundo flanco: solo cabe una pendiente)
+    SendByte(RS232_RX, X"53");          -- 'S'
+    SendByte(RS232_RX, X"41");          -- 'A'
+    SendByte(RS232_RX, X"31");          -- '1'
+    wait_writes(18, 200 us);
+    check(INT = '1', "INT no sigue pendiente tras SA1");
+    attend(X"53", X"41", X"31");
 
     ---------------------------------------------------------------------------
     wait for 1 us;
@@ -620,12 +719,17 @@ begin  -- TestBench
                                     integer'image(wr_idx));
     check(tx_idx = EXPECTED_TX'length, "Numero de bytes por RS232_TX: " &
                                        integer'image(tx_idx));
+    check(int_rises = EXPECTED_INT, "Flancos de subida de INT: " &
+                                    integer'image(int_rises) & ", esperados " &
+                                    integer'image(EXPECTED_INT));
+    check(INT = '0', "INT pendiente al terminar");
     report "FIN: errores estimulo=" & integer'image(errs) &
            " escrituras=" & integer'image(err_mon) &
            " protocolo=" & integer'image(err_proto) &
            " protocolo_TX=" & integer'image(err_txp) &
-           " linea_TX=" & integer'image(err_tx);
-    if errs + err_mon + err_proto + err_txp + err_tx = 0 then
+           " linea_TX=" & integer'image(err_tx) &
+           " INT=" & integer'image(err_int);
+    if errs + err_mon + err_proto + err_txp + err_tx + err_int = 0 then
       report "*** TEST DMA SUPERADO ***";
     else
       report "*** TEST DMA CON ERRORES ***" severity error;

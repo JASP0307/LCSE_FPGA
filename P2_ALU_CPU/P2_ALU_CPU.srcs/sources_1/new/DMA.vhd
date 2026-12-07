@@ -50,13 +50,16 @@ entity DMA is
            DMA_RQ       : out std_logic;
            DMA_ACK      : in std_logic;
            Send_comm    : in  std_logic;
-           READY        : out std_logic);
+           READY        : out std_logic;
+           INT          : out std_logic;
+           INT_ACK      : in  std_logic
+           );
 end DMA;
 
 architecture Behavioral of DMA is
     type State is (Idle, RxBusReq, RxWrite, RcvDone, TxSend, TxDone);
     signal PresentState, NextState : State;
-    signal cnt         : integer range 0 to 3 := 0;
+    signal cnt         : integer range 0 to 2 := 0;
     signal tx_cnt      : integer range 0 to 1 := 0;
 begin
 
@@ -69,17 +72,30 @@ begin
     end if;
 end process;
 
+INT_ACTIVATION : process(Clk, Reset)
+begin
+    if Reset = '0' then
+        INT <= '0';
+    elsif rising_edge(Clk) then
+        if PresentState = RxWrite and cnt = 2 then
+            INT <= '1';
+        elsif INT_ACK = '1' then
+            INT <= '0';
+        end if;
+    end if;
+end process;
+
 Rx_Count: process(Clk, Reset)
 begin
     if Reset = '0' then
         cnt  <= 0;
     elsif rising_edge(clk) then
-        if PresentState /= RxWrite then
-            if cnt = 3 then
+        if PresentState = RxWrite then
+            if cnt = 2 then
                 cnt <= 0;
+            else
+                cnt <= cnt +1;
             end if;
-        elsif cnt < 3 then 
-            cnt <= cnt +1;
         end if;
     end if;
 end process;
@@ -121,11 +137,7 @@ begin
             end if;
 
         when RxWrite =>
-            if cnt /= 2 then
-                NextState <= RcvDone;
-            else
-                NextState <= RxWrite;
-            end if;
+            NextState <= RcvDone;
             
         when RcvDone =>
             if DMA_ACK = '0' then
@@ -159,7 +171,6 @@ begin
             Write_en     <= '0';
             OE           <= '1';
             DMA_RQ       <= '0';
-           
         when RxBusReq =>
             Data_Read    <= '0';
             Valid_D      <= '1';
@@ -169,24 +180,17 @@ begin
             Write_en     <= '0';
             OE           <= '1';
             DMA_RQ       <= '1';
-
         when RxWrite =>
             Valid_D      <= '1';
             TX_Data      <= (others => '0');
-            if (cnt < 3) then
-                Data_Read <= '1';
-                Address   <= std_logic_vector(unsigned(DMA_RX_BUFFER_MSB) + cnt);
-                Databus   <= RCVD_Data;
-            else
-                Data_Read <= '0';
-                Address   <= X"03";
-                Databus   <= X"FF";
-            end if;
+
+            Data_Read <= '1';
+            Address   <= std_logic_vector(unsigned(DMA_RX_BUFFER_MSB) + cnt);
+            Databus   <= RCVD_Data;
             
             Write_en     <= '1';
             OE           <= '1';
             DMA_RQ       <= '1';
-        
         when RcvDone =>
             Data_Read    <= '0';
             Valid_D      <= '1';
@@ -196,7 +200,6 @@ begin
             Write_en     <= '0';
             OE           <= '1';
             DMA_RQ       <= '0';
-
         when TxSend =>
             Data_Read    <= '0';
 

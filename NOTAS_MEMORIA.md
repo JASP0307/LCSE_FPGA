@@ -537,6 +537,13 @@ Comprobar y comentar:
       entre el segundo y el tercer byte). `cnt` vuelve a 0 en el flanco que cierra ese
       `RxWrite`, no «siempre que valga 2» fuera de `RxWrite` (como hace hoy con el 3), o
       el tercer byte acabaría en `RCBUF0`. `RxWrite` pasa siempre a `RcvDone`.
+  - **DMA con INT hecha y verificada (07/12).** `tb_DMA_RX` adaptado: sin `NEW_INST`,
+    `attend` hace de CPU (comprueba INT, da `INT_ACK` un ciclo, lee los buffers), un
+    monitor comprueba en cada ciclo que INT solo sube tras escribir `RCBUF2` y solo baja
+    tras `INT_ACK`, y un caso 8 nuevo deja INT pendiente mientras la DMA transmite `ER` y
+    recibe `SA1` (no hay segundo flanco: cabe una pendiente). Resultado: 8 casos,
+    **0 errores**, 5 flancos de INT. Contraprueba: con el contador de la primera versión
+    (vuelta a 0 fuera de `RxWrite`) el TB falla (tercer byte en 0x00, INT perdida).
   - **Diseño cerrado (06/12); siguiente paso: escribir el VHDL** (`PIC_pkg`, `CPU`, `ALU`,
     `DMA`, lo hace el usuario) y, por parte de Claude, `RETI` en `pic_asm.py`, el
     `PROGRAM` nuevo (`JMP #MAIN` en 0x000, vector en 0x002, `#MAIN JMP #MAIN`, rutina con
