@@ -11,6 +11,9 @@
 -- La TB solo ve la ALU por sus puertos: ACC se lee con op_oeacc por el
 -- Databus; A y B se comprueban indirectamente a traves de las operaciones.
 --
+-- Interrupcion: el CASO 12 comprueba op_alubackup / op_alurestore (guardar y
+-- recuperar A, B, ACC, Index y los cuatro flags en los registros sombra).
+--
 -- Uso: top de simulacion tb_ALU, "run all". Mensaje final:
 --   *** TEST ALU SUPERADO ***   o   *** TEST ALU CON ERRORES ***
 -------------------------------------------------------------------------------
@@ -429,6 +432,69 @@ begin
     wait until falling_edge(Clk);
     expect_acc(X"00", "Reset asincrono");
     test_ab(op_add, X"01", X"02", X"03", '0', '0', '0', "A y B a 0 tras reset y recargados");
+
+    ---------------------------------------------------------------------------
+    report "CASO 12: contexto de interrupcion (op_alubackup / op_alurestore)";
+    ---------------------------------------------------------------------------
+    -- 12a. Tras el reset del caso 11 las sombras valen 0 y no cambian solas:
+    -- restaurar sin haber guardado debe dejarlo todo a 0 (no 'U')
+    exec(op_lda, X"77");
+    exec(op_ldb, X"66");
+    exec(op_ldacc, X"55");
+    exec(op_ldid, X"44");
+    test_conv(op_ascii2bin, X"41", X"FF", '1', "12a: E a 1");
+    for i in 1 to 5 loop
+      exec(nop);
+    end loop;
+    exec(op_alurestore);
+    expect_index(X"00", "12a: restaurar sin guardar (sombras de reset)");
+    expect_flags('0', '0', '0', '0', "12a: restaurar sin guardar (sombras de reset)");
+    expect_acc(X"00", "12a: restaurar sin guardar (sombras de reset)");
+    exec(op_or);
+    expect_acc(X"00", "12a: A OR B tras restaurar sin guardar");
+
+    -- 12b. Contexto del programa principal: A=F9 B=08 ACC=01 IDX=5C ZCNE=0111
+    test_conv(op_ascii2bin, X"41", X"FF", '1', "12b: E a 1");
+    test_ab(op_add, X"F9", X"08", X"01", '0', '1', '1', "12b: F9+08 (Z=0 C=1 N=1)");
+    exec(op_ldid, X"5C");
+    expect_flags('0', '1', '1', '1', "12b: contexto antes de guardar");
+
+    -- 12c. Guardar (estado de entrada): no debe cambiar nada
+    exec(op_alubackup);
+    expect_index(X"5C", "12c: op_alubackup no cambia Index");
+    expect_flags('0', '1', '1', '1', "12c: op_alubackup no cambia los flags");
+    expect_acc(X"01", "12c: op_alubackup no cambia ACC");
+
+    -- 12d. La rutina lo cambia todo: A=00 B=00 ACC=00 IDX=A7 ZCNE=1000
+    test_conv(op_ascii2bin, X"35", X"05", '0', "12d: E a 0");
+    test_ab(op_add, X"00", X"00", X"00", '1', '0', '0', "12d: 00+00 (Z=1 C=0 N=0)");
+    exec(op_ldid, X"A7");
+    expect_index(X"A7", "12d: Index cambiado en la rutina");
+    expect_flags('1', '0', '0', '0', "12d: flags cambiados en la rutina");
+    for i in 1 to 5 loop
+      exec(nop);
+    end loop;
+
+    -- 12e. Recuperar (RETI): vuelve exactamente el contexto guardado
+    exec(op_alurestore);
+    expect_index(X"5C", "12e: op_alurestore recupera Index");
+    expect_flags('0', '1', '1', '1', "12e: op_alurestore recupera los flags");
+    expect_acc(X"01", "12e: op_alurestore recupera ACC");
+    exec(op_sub);                        -- F9 - 08 = F1 solo si A y B vuelven
+    expect_acc(X"F1", "12e: A y B recuperados (A-B)");
+    exec(op_or);                         -- F9 or 08 = F9
+    expect_acc(X"F9", "12e: A y B recuperados (A OR B)");
+
+    -- 12f. Un segundo guardado sustituye al primero; recuperar dos veces
+    -- seguidas da lo mismo (las sombras no se borran al recuperar)
+    exec(op_ldacc, X"33");
+    exec(op_alubackup);
+    exec(op_ldacc, X"99");
+    exec(op_alurestore);
+    expect_acc(X"33", "12f: segundo op_alubackup sustituye al primero");
+    exec(op_ldacc, X"99");
+    exec(op_alurestore);
+    expect_acc(X"33", "12f: recuperar dos veces da lo mismo");
 
     ---------------------------------------------------------------------------
     -- Fin

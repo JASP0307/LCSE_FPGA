@@ -544,6 +544,13 @@ Comprobar y comentar:
     recibe `SA1` (no hay segundo flanco: cabe una pendiente). Resultado: 8 casos,
     **0 errores**, 5 flancos de INT. Contraprueba: con el contador de la primera versión
     (vuelta a 0 fuera de `RxWrite`) el TB falla (tercer byte en 0x00, INT perdida).
+  - **ALU con contexto hecha y verificada (07/12).** `op_alubackup` / `op_alurestore` en
+    `alu_op`; 8 registros sombra (A, B, ACC, IDX, Z, C, N, E) en `Registers` con señales
+    `res_…_backup` y valor por defecto = la propia sombra (sin él, 8 latches y sombras a
+    'U' tras el primer flanco). `tb_ALU` CASO 12: restaurar sin guardar da 0, guardar no
+    cambia nada, recuperar devuelve exactamente el contexto (A y B vía SUB/OR), un segundo
+    guardado sustituye al primero. **0 errores**; contraprueba sin valores por defecto:
+    falla (ZCNE = UUUU, contención en el bus).
   - **Diseño cerrado (06/12); siguiente paso: escribir el VHDL** (`PIC_pkg`, `CPU`, `ALU`,
     `DMA`, lo hace el usuario) y, por parte de Claude, `RETI` en `pic_asm.py`, el
     `PROGRAM` nuevo (`JMP #MAIN` en 0x000, vector en 0x002, `#MAIN JMP #MAIN`, rutina con

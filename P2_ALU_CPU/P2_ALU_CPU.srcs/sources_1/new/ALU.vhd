@@ -48,6 +48,16 @@ architecture Behavioral of ALU is
     signal A, B : unsigned(Databus'range);
     signal res_A, res_B : unsigned(Databus'range);
     signal ACC, IDX  : unsigned(7 downto 0);
+
+    signal A_backup, B_backup : unsigned(Databus'range);
+    signal res_A_backup, res_B_backup : unsigned(Databus'range);
+
+    signal ACC_backup, IDX_backup : unsigned(7 downto 0);
+    signal res_ACC_backup, res_IDX_backup : unsigned(7 downto 0);
+
+    signal Z_backup, C_backup, N_backup, E_backup : std_logic;
+    signal res_Z_backup, res_C_backup, res_N_backup, res_E_backup : std_logic;
+
     signal res_ACC  : unsigned(7 downto 0);
     signal res_IndReg : unsigned(7 downto 0);
     signal res_FlagZ, res_FlagC, res_FlagN, res_FlagE : std_logic;
@@ -65,6 +75,15 @@ begin
         C <= '0';
         N <= '0';
         E <= '0';
+
+        A_backup <= (others =>'0');
+        B_backup <= (others =>'0');
+        ACC_backup <= (others =>'0');
+        IDX_backup <= (others =>'0');
+        Z_backup <= '0';
+        C_backup <= '0';
+        N_backup <= '0';
+        E_backup <= '0';
     elsif rising_edge(Clk) then
         A <= res_A;
         B <= res_B;
@@ -75,10 +94,18 @@ begin
         N <= res_FlagN;
         E <= res_FlagE;
 
+        A_backup <= res_A_backup;
+        B_backup <= res_B_backup;  
+        ACC_backup <= res_ACC_backup;
+        IDX_backup <= res_IDX_backup;
+        Z_backup <= res_Z_backup;
+        C_backup <= res_C_backup;
+        N_backup <= res_N_backup;
+        E_backup <= res_E_backup;
     end if;
 end process;
 
-Operaciones: process(A, B, ACC, IDX, Z, C, N, E, Alu_op, Databus)
+Operaciones: process(A, B, ACC, IDX, Z, C, N, E, Alu_op, Databus, A_backup, B_backup, ACC_backup, IDX_backup, Z_backup, C_backup, N_backup, E_backup)
     variable Aux : unsigned(8 downto 0);
     variable Aux2 : unsigned(4 downto 0);
 begin
@@ -92,6 +119,16 @@ begin
     res_FlagN <= N;
     res_FlagE <= E;
     databus <= (others => 'Z');
+
+    res_A_backup<= A_backup;
+    res_B_backup <= B_backup;
+    res_ACC_backup <= ACC_backup;
+    res_IDX_backup <= IDX_backup;
+    res_Z_backup <= Z_backup;
+    res_C_backup <= C_backup;
+    res_N_backup <= N_backup;
+    res_E_backup <= E_backup;
+
     case Alu_op is
     -- no operation
         when nop =>
@@ -218,6 +255,27 @@ begin
     -- output enable
         when op_oeacc =>
             Databus <= std_logic_vector(ACC);
+        
+    -- backup and restore
+        when op_alubackup =>
+            res_A_backup <= A;
+            res_B_backup <= B;
+            res_ACC_backup <= ACC;
+            res_IDX_backup <= IDX;
+            res_Z_backup <= Z;
+            res_C_backup <= C;
+            res_N_backup <= N;
+            res_E_backup <= E;
+
+        when op_alurestore =>
+            res_A <= A_backup;
+            res_B <= B_backup;
+            res_ACC <= ACC_backup;
+            res_IndReg <= IDX_backup;
+            res_FlagZ <= Z_backup;
+            res_FlagC <= C_backup;
+            res_FlagN <= N_backup;
+            res_FlagE <= E_backup;
         when others =>
             null;
     end case;
