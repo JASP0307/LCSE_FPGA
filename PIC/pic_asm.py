@@ -20,16 +20,22 @@ Sintaxis admitida:
     #ETIQUETA [instrucción] etiqueta (no en una línea con salto)
     ; ...                   comentario
     ADD SUB SHIFTL SHIFTR AND OR XOR CMPE CMPG CMPL ASCII2BIN BIN2ASCII SEND
+    RETI                    fin de la rutina de interrupción (una palabra)
     JMP #etq | Xdir         JMPT (o JMPTRUE) #etq | Xdir
     LD .A|.B|.INDEX, .ACC
     LD .A|.B|.INDEX|.ACC, valor | [dir]
     LDI .A|.B|.INDEX|.ACC, [dir]
     WR [.ACC,] dir          WRI [.ACC,] dir
 
-Para añadir una instrucción nueva (p. ej. RETI): definir su constante en
-PIC_pkg.vhd y añadir una entrada a SIMPLE (una palabra, sin operandos) o a
-JUMPS (dos palabras, con destino). El ensamblador comprueba contra PIC_pkg
-que cada palabra mida 12 bits, así que una constante mal escrita da error.
+Para añadir una instrucción nueva: definir su constante en PIC_pkg.vhd y
+añadir una entrada a SIMPLE (una palabra, sin operandos) o a JUMPS (dos
+palabras, con destino). El ensamblador comprueba contra PIC_pkg que cada
+palabra mida 12 bits, así que una constante mal escrita da error.
+
+Interrupción: RETI es tipo 2 con la constante RETI de PIC_pkg ("000010") y
+ocupa una sola palabra (la CPU no pasa por Op_Fetch). Si el programa define la
+etiqueta #VECTOR, tiene que caer en VECTOR_ADDR, la dirección fija que la CPU
+carga en el PC al aceptar INT.
 """
 
 import argparse
@@ -56,6 +62,7 @@ SIMPLE = {
     "ASCII2BIN": 'X"0" & TYPE_1 & ALU_ASCII2BIN',
     "BIN2ASCII": 'X"0" & TYPE_1 & ALU_BIN2ASCII',
     "SEND":      'X"0" & TYPE_4 & "000000"',
+    "RETI":      'X"0" & TYPE_2 & RETI',
 }
 
 # Dos palabras: instrucción + dirección de destino
@@ -68,6 +75,8 @@ JUMPS = {
 REGS = {".A": "DST_A", ".B": "DST_B", ".INDEX": "DST_INDX", ".ACC": "DST_ACC"}
 
 MAX_WORDS = 256  # el PC de la CPU es de 8 bits (ROM_Addr <= "0000" & PC_reg)
+
+VECTOR_ADDR = 0x002  # vector de interrupción: la CPU carga esta dirección en el PC
 
 EOL = "\r\n"     # el ROM.vhd original usa CRLF
 
@@ -268,6 +277,10 @@ def assemble(text):
     if size > MAX_WORDS:
         raise AsmError(f"el programa ocupa {size} palabras y solo caben {MAX_WORDS} "
                        f"(PC de 8 bits)")
+    if "VECTOR" in labels and labels["VECTOR"][0] != VECTOR_ADDR:
+        addr, lineno = labels["VECTOR"]
+        raise AsmError(f"línea {lineno}: #VECTOR cae en 0x{addr:03X}, pero la CPU salta "
+                       f"a 0x{VECTOR_ADDR:03X} al aceptar INT")
     words = []    # (expresión, línea, texto o None si es 2ª palabra)
     for addr, mnem, ops, lineno, src in instrs:
         assert addr == len(words)

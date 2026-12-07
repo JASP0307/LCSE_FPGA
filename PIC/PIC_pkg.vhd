@@ -52,6 +52,7 @@ PACKAGE PIC_pkg IS
   constant TYPE_2     : std_logic_vector(1 downto 0) := "01";
   constant JMP_UNCOND : std_logic_vector(5 downto 0) := "00" & X"0";
   constant JMP_COND   : std_logic_vector(5 downto 0) := "00" & X"1";
+  constant RETI       : std_logic_vector(5 downto 0) := "00" & X"2";
 
 -------------------------------------------------------------------------------
 -- Constants to define Type 3 instructions (LOAD & STORE)
