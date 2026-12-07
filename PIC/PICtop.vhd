@@ -78,7 +78,9 @@ architecture behavior of PICtop is
            DMA_RQ 		: out STD_LOGIC;
            DMA_ACK 		: in STD_LOGIC;
            Send_comm 	: in STD_LOGIC;
-           READY 		: out STD_LOGIC	);
+           READY 		: out STD_LOGIC;
+           INT          : out std_logic;
+           INT_ACK      : in  std_logic);
   end component;
   
   ------------------------------------------------------------------------
@@ -103,7 +105,9 @@ architecture behavior of PICtop is
            FlagZ : in  STD_LOGIC;
            FlagC : in  STD_LOGIC;
            FlagN : in  STD_LOGIC;
-           FlagE : in  STD_LOGIC);
+           FlagE : in  STD_LOGIC;
+           INT   : in  std_logic;
+           INT_ACK : out  std_logic);
     end component;
   
   ------------------------------------------------------------------------
@@ -136,22 +140,23 @@ architecture behavior of PICtop is
   -- RS232 y DMA 
   
     signal TX_Data      : STD_LOGIC_VECTOR (7 downto 0);
-	signal RCVD_Data    : STD_LOGIC_VECTOR (7 downto 0);
-	signal address      : STD_LOGIC_VECTOR (7 downto 0);
-	signal databus      : STD_LOGIC_VECTOR (7 downto 0);
-	signal Valid_D      : STD_LOGIC;
-	signal Ack_out      : STD_LOGIC;
-	signal TX_RDY       : STD_LOGIC;
-	signal Data_Read    : STD_LOGIC;
-	signal Full         : STD_LOGIC;
-	signal Empty        : STD_LOGIC;
-	signal Write_en     : STD_LOGIC;
-	signal OE           : STD_LOGIC;
+    signal RCVD_Data    : STD_LOGIC_VECTOR (7 downto 0);
+    signal address      : STD_LOGIC_VECTOR (7 downto 0);
+    signal databus      : STD_LOGIC_VECTOR (7 downto 0);
+    signal Valid_D      : STD_LOGIC;
+    signal Ack_out      : STD_LOGIC;
+    signal TX_RDY       : STD_LOGIC;
+    signal Data_Read    : STD_LOGIC;
+    signal Full         : STD_LOGIC;
+    signal Empty        : STD_LOGIC;
+    signal Write_en     : STD_LOGIC;
+    signal OE           : STD_LOGIC;
     signal DMA_RQ       : STD_LOGIC;
     signal DMA_ACK      : STD_LOGIC;
     signal Send_comm    : STD_LOGIC;
     signal READY        : STD_LOGIC;
-
+    signal INT          : STD_LOGIC;
+    signal INT_ACK      : STD_LOGIC;
   -- Bus de la RAM (tras el arbitraje CPU/DMA)
 
     signal write_en_mem, oe_mem : STD_LOGIC;
@@ -218,7 +223,9 @@ begin  -- behavior
         DMA_RQ    => DMA_RQ,
         DMA_ACK   => DMA_ACK,
         Send_comm => Send_comm,
-        READY     => READY );
+        READY     => READY,
+        INT       => INT,
+        INT_ACK   => INT_ACK);
 
    ROM_PHY: ROM
     port map (
@@ -244,7 +251,9 @@ begin  -- behavior
         FlagZ     => flagZ,
         FlagC     => flagC,
         FlagN     => flagN,
-        FlagE     => flagE );
+        FlagE     => flagE,
+        INT       => INT,
+        INT_ACK   => INT_ACK );
 
    ALU_PHY: ALU
     port map (

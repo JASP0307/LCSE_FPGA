@@ -24,22 +24,27 @@ entity CPU is
            FlagZ : in  STD_LOGIC;
            FlagC : in  STD_LOGIC;
            FlagN : in  STD_LOGIC;
-           FlagE : in  STD_LOGIC);
+           FlagE : in  STD_LOGIC;
+		   INT   : in  std_logic;
+		   INT_ACK : out  std_logic);
 end CPU;
 
 architecture Behavioral of CPU is
 
-		type State is (Idle, Fetch, Op_Fetch, Decode, Execute, Receive, Transmit);
+		type State is (Idle, Fetch, Op_Fetch, Decode, Execute, Receive, Transmit, ISR_CALL);
 
 		signal current_state, next_state: State;
 		signal PC_reg, INS_reg, TMP_reg: std_logic_vector(7 downto 0);
 		signal PC_reg_tmp, INS_reg_tmp, TMP_reg_tmp: std_logic_vector(7 downto 0);
-		
+		signal PC_reg_backup : std_logic_vector(7 downto 0);
+		signal PC_reg_backup_tmp : std_logic_vector(7 downto 0);
+		signal on_ISR : std_logic;
+		signal on_ISR_tmp : std_logic;
 begin
 
 ROM_Addr <= "0000" & PC_reg;
 
-process(current_state, FlagZ, Index_Reg, DMA_RQ, DMA_READY, ROM_Data, PC_reg, INS_reg, TMP_reg)
+process(current_state, FlagZ, Index_Reg, DMA_RQ, DMA_READY, ROM_Data, PC_reg, INS_reg, TMP_reg, PC_reg_backup, on_ISR, INT)
 begin
 		-- Valores por defecto
 		Databus <= "ZZZZZZZZ";
@@ -53,15 +58,27 @@ begin
 		INS_reg_tmp <= INS_reg;
 		PC_reg_tmp <= PC_reg;
 		TMP_reg_tmp <= TMP_reg;
-
+		PC_reg_backup_tmp <= PC_reg_backup;
+		on_ISR_tmp <= on_ISR;
+		INT_ACK <= '0';
 		case current_state is
 
 			when Idle =>
 				if DMA_RQ='1' then
 					next_state <= Receive;
+				elsif (INT='1' and on_ISR='0') then
+					next_state <= ISR_CALL;
 				else
 					next_state <= Fetch;
 				end if;
+
+			when ISR_CALL =>
+				PC_reg_backup_tmp <= PC_reg;
+				PC_reg_tmp <= x"02";
+				Alu_op <= op_alubackup;
+				INT_ACK <= '1';
+				on_ISR_tmp <= '1';
+				next_state <= Idle;
 
 			when Receive =>
 				DMA_ACK<='1';
@@ -79,7 +96,11 @@ begin
 					when TYPE_1 =>
 						next_state <= Execute;
 					when TYPE_2 =>
-						next_state <= Op_Fetch;
+						if INS_reg(5 downto 0)= RETI then
+							next_state <= Execute;
+						else
+							next_state <= Op_Fetch;
+						end if;
 					when TYPE_3 =>
 						if INS_reg(5 downto 3)=(LD & SRC_ACC) then
 							next_state <= Execute;
@@ -137,6 +158,10 @@ begin
 								if FlagZ='1' then
 									PC_reg_tmp <= TMP_reg;
 								end if;
+							when RETI =>
+								PC_reg_tmp <= PC_reg_backup;
+								Alu_op <= op_alurestore;
+								on_ISR_tmp <= '0';
 							when others =>
 						end case;
 						next_state <= Idle;
@@ -267,11 +292,15 @@ BEGIN
 	if reset='0' then
 		current_state <= Idle;
 		PC_reg <= (others=>'0');
+		PC_reg_backup <= (others=>'0');
+		on_ISR <= '0';
 	elsif clk'event and clk='1' then
       current_state <= next_state;
 		PC_reg <= PC_reg_tmp;
 		INS_reg <= INS_reg_tmp;
 		TMP_reg <= TMP_reg_tmp;
+		PC_reg_backup <= PC_reg_backup_tmp;
+		on_ISR <= on_ISR_tmp;
 	end if;
 END PROCESS;
 

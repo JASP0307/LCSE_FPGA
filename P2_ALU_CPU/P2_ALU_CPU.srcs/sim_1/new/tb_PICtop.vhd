@@ -11,6 +11,14 @@
 -- (compilar este fichero con -2008):
 --   p_bus_monitor : 'X' en Databus o en el bus de la RAM (contencion)
 --   p_watchdog    : Send_comm activo demasiado tiempo (interbloqueo)
+--   p_int_monitor : flujo de la interrupcion DMA -> CPU, ciclo a ciclo:
+--     * INT_ACK dura un ciclo y solo con INT = '1' y on_ISR = '0'
+--     * tras INT_ACK: PC = 0x02 (vector), on_ISR = '1', PC sombra = 0x04
+--     * al bajar on_ISR (RETI): PC = 0x04 (vuelta a #MAIN)
+--     * con on_ISR = '0' la CPU solo ejecuta el arranque y #MAIN (PC <= 0x06)
+--     * nadie escribe en 0x03 (NINST ya no existe)
+--   Usa los nombres internos de la CPU (CPU_PHY: PC_reg, PC_reg_backup,
+--   on_ISR) y de PICtop (INT, INT_ACK).
 --
 -- Casos:
 --   1. Estado tras reset: switches = 0x00, displays "24", ST? -> "24"
@@ -24,6 +32,10 @@
 --   6. Comandos invalidos: X12, SX1, i41 (minuscula) -> ER
 --   7. Final: los comandos A/T no han tocado los switches; numero total de
 --      bytes por RS232_TX
+--   Al final: una entrada a la rutina por comando y tantos RETI como
+--   entradas. (Una INT durante la rutina no puede provocarse por la linea:
+--   un comando tarda ~286 us y la rutina mucho menos. XSim no admite
+--   'force' de VHDL-2008 para forzarla.)
 --
 -- Ejecutar con "run all": el reloj se detiene solo al terminar.
 -------------------------------------------------------------------------------
@@ -113,6 +125,9 @@ architecture TestBench of tb_PICtop is
   signal err_tx    : natural := 0;      -- tramas mal formadas
   signal err_bus   : natural := 0;      -- 'X' en el bus
   signal err_wdog  : natural := 0;      -- Send_comm atascado
+  signal err_int   : natural := 0;      -- flujo de la interrupcion
+  signal n_isr     : natural := 0;      -- entradas a la rutina (INT_ACK)
+  signal n_reti    : natural := 0;      -- salidas de la rutina (RETI)
 
 begin  -- TestBench
 
@@ -263,11 +278,101 @@ begin  -- TestBench
     wait;
   end process;
 
+-----------------------------------------------------------------------------
+-- Monitor de la interrupcion. En cada flanco de subida mira los valores
+-- de antes del flanco (los que acaban de decidir el ciclo que termina).
+-----------------------------------------------------------------------------
+
+  p_int_monitor : process
+    alias int_s    is << signal .tb_PICtop.UUT.INT       : std_logic >>;
+    alias int_ack  is << signal .tb_PICtop.UUT.INT_ACK   : std_logic >>;
+    alias pc       is << signal .tb_PICtop.UUT.CPU_PHY.PC_reg        : std_logic_vector(7 downto 0) >>;
+    alias pc_bk    is << signal .tb_PICtop.UUT.CPU_PHY.PC_reg_backup : std_logic_vector(7 downto 0) >>;
+    alias on_isr   is << signal .tb_PICtop.UUT.CPU_PHY.on_ISR        : std_logic >>;
+    alias addr_mem is << signal .tb_PICtop.UUT.address_mem  : std_logic_vector(7 downto 0) >>;
+    alias we_mem   is << signal .tb_PICtop.UUT.write_en_mem : std_logic >>;
+    variable errs     : natural := 0;
+    variable entries  : natural := 0;
+    variable retis    : natural := 0;
+    variable prev_ack : std_logic := '0';
+    variable prev_on  : std_logic := '0';
+    variable after_ack : boolean := false;
+
+    procedure bad (msg : string) is
+    begin
+      errs := errs + 1;
+      if errs <= 10 then
+        report "INT: " & msg severity error;
+      end if;
+    end bad;
+  begin
+    wait until Reset = '1';
+    while sim_done = '0' loop
+      wait until rising_edge(Clk);
+      -- Lo que dejo el flanco anterior, si fue el que cerro ISR_CALL
+      if after_ack then
+        if pc /= X"02" then
+          bad("tras INT_ACK el PC vale " & hex(pc) & ", no el vector 02");
+        end if;
+        if on_isr /= '1' then
+          bad("tras INT_ACK on_ISR no vale '1'");
+        end if;
+        if pc_bk /= X"04" then
+          bad("tras INT_ACK la sombra del PC vale " & hex(pc_bk) &
+              ", no 04 (#MAIN)");
+        end if;
+        after_ack := false;
+      end if;
+      -- RETI: on_ISR baja y el PC vuelve a #MAIN
+      if prev_on = '1' and on_isr = '0' then
+        retis := retis + 1;
+        if pc /= X"04" then
+          bad("tras RETI el PC vale " & hex(pc) & ", no 04 (#MAIN)");
+        end if;
+      end if;
+      -- INT_ACK: estado de entrada (ISR_CALL)
+      if int_ack /= '0' and int_ack /= '1' then
+        bad("INT_ACK no vale '0' ni '1'");
+      elsif int_ack = '1' then
+        entries := entries + 1;
+        if prev_ack = '1' then
+          bad("INT_ACK dura mas de un ciclo");
+        end if;
+        if int_s /= '1' then
+          bad("INT_ACK sin INT pendiente");
+        end if;
+        if on_isr /= '0' then
+          bad("INT_ACK dentro de la rutina (interrupcion anidada)");
+        end if;
+        after_ack := true;
+      end if;
+      if on_isr /= '0' and on_isr /= '1' then
+        bad("on_ISR no vale '0' ni '1'");
+      end if;
+      -- Fuera de la rutina solo se ejecutan el arranque y #MAIN
+      if on_isr = '0' and not Is_X(pc) and unsigned(pc) > 16#06# then
+        bad("fuera de la rutina el PC vale " & hex(pc));
+      end if;
+      -- NINST ha desaparecido: nadie escribe en 0x03
+      if we_mem = '1' and addr_mem = X"03" then
+        bad("escritura en 0x03 (NINST ya no existe)");
+      end if;
+      prev_ack := int_ack;
+      prev_on  := on_isr;
+      err_int  <= errs;
+      n_isr    <= entries;
+      n_reti   <= retis;
+    end loop;
+    wait;
+  end process;
+
 -------------------------------------------------------------------------------
 -- Secuencia de pruebas
 -------------------------------------------------------------------------------
 
   p_stimulus : process
+    alias int_s  is << signal .tb_PICtop.UUT.INT     : std_logic >>;
+    alias on_isr is << signal .tb_PICtop.UUT.CPU_PHY.on_ISR : std_logic >>;
     variable errs   : natural := 0;
     variable n_cmd  : natural := 0;
     variable n_resp : natural := 0;    -- bytes de respuesta esperados
@@ -408,11 +513,21 @@ begin  -- TestBench
                            ", esperados " & integer'image(n_resp));
 
     ---------------------------------------------------------------------------
+    check(n_isr = n_cmd, "Entradas a la rutina: " & integer'image(n_isr) &
+                         ", esperadas " & integer'image(n_cmd) &
+                         " (una por comando)");
+    check(n_reti = n_isr, "RETI: " & integer'image(n_reti) &
+                          ", entradas: " & integer'image(n_isr));
+    check(on_isr = '0' and int_s = '0', "Al final queda una INT o una rutina a medias");
+
+    ---------------------------------------------------------------------------
     report "FIN: " & integer'image(n_cmd) & " comandos; errores estimulo=" &
            integer'image(errs) & " tramas_TX=" & integer'image(err_tx) &
            " bus=" & integer'image(err_bus) &
-           " watchdog=" & integer'image(err_wdog);
-    if errs + err_tx + err_bus + err_wdog = 0 then
+           " watchdog=" & integer'image(err_wdog) &
+           " INT=" & integer'image(err_int) &
+           " (rutinas=" & integer'image(n_isr) & ")";
+    if errs + err_tx + err_bus + err_wdog + err_int = 0 then
       report "*** TEST PICtop SUPERADO ***";
     else
       report "*** TEST PICtop CON ERRORES ***" severity error;

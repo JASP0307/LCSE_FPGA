@@ -15,7 +15,7 @@ no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 | RS‑232 + DMA + RAM | **SÍ** | `tb_DMA_RX` con 0 errores (24/10), prueba en placa con `Nexys_PICtop2` (24/10) y `tb_Terna` con el interbloqueo corregido, 8 casos y 0 errores (23/11) |
 | ALU | **SÍ** | `tb_ALU`: 0 errores de comprobación y 0 de bus (21/11) |
 | Sistema completo sin interrupción | **SÍ** (simulación) | `tb_PICtop`: 29 comandos, 0 errores, también desde el proyecto de Vivado (23/11). Falta en placa |
-| Sistema completo con interrupción | NO (en análisis, 03/12) | INT de la DMA a la CPU en lugar del polling de NINST; ver 2.4 |
+| Sistema completo con interrupción | **SÍ** (simulación) | Rama `interrupcion`: `tb_PICtop` con 29 comandos, 0 errores, 29 entradas a la rutina y 29 RETI (07/12). Falta en placa |
 | Simulación Behavioral funcionando | **SÍ** | `tb_ALU`, `tb_Terna` y `tb_PICtop` sin errores (23/11) |
 | Simulación con retardos funcionando | pendiente | post-PAR prevista para otra sesión |
 | Síntesis sin errores | pendiente | la última síntesis (17/11) fallaba en la ALU, ya corregida |
@@ -551,6 +551,21 @@ Comprobar y comentar:
     cambia nada, recuperar devuelve exactamente el contexto (A y B vía SUB/OR), un segundo
     guardado sustituye al primero. **0 errores**; contraprueba sin valores por defecto:
     falla (ZCNE = UUUU, contención en el bus).
+  - **CPU con interrupción y sistema completo verificados (07/12).** Estado `ISR_CALL`
+    (sombra del PC, PC ← 0x02, `op_alubackup`, `INT_ACK`, `on_ISR` ← 1, vuelta a Idle);
+    `Idle` mira `DMA_RQ` y después INT con `on_ISR = '0'`; RETI directo a `Execute`
+    (PC ← sombra, `op_alurestore`, `on_ISR` ← 0). `tb_PICtop` añade un monitor de INT con
+    nombres internos: `INT_ACK` de un ciclo y nunca anidado, vector 0x02 y sombra 0x04
+    tras `INT_ACK`, vuelta a 0x04 en RETI, PC ≤ 0x06 fuera de la rutina, nadie escribe
+    en 0x03. **29 comandos, 0 errores.** Fallos encontrados por el camino (para el oral):
+    `else if` en lugar de `elsif`; `on_ISR` con dos drivers (combinacional y con reloj)
+    → 'U' y la CPU nunca entra en la rutina; `INT_ACK` sin valor por defecto → se queda
+    a '1' tras la primera interrupción, borra el flag de la DMA al ciclo siguiente y solo
+    se atiende el primer comando. Misma lección que en la ALU: toda señal asignada en un
+    proceso combinacional necesita valor por defecto.
+    - No cubierto: una INT **durante** la rutina. Por la línea no puede ocurrir (~286 µs
+      por comando) y XSim no admite `force` de VHDL-2008; haría falta un TB de CPU donde
+      el TB haga de DMA.
   - **Diseño cerrado (06/12); siguiente paso: escribir el VHDL** (`PIC_pkg`, `CPU`, `ALU`,
     `DMA`, lo hace el usuario) y, por parte de Claude, `RETI` en `pic_asm.py`, el
     `PROGRAM` nuevo (`JMP #MAIN` en 0x000, vector en 0x002, `#MAIN JMP #MAIN`, rutina con
