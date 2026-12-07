@@ -77,7 +77,8 @@ architecture a_behavior of nexys_PICtop is
 		  switches : out std_logic_vector(7 downto 0);   -- Switch status bargraph
 		  Temp_L   : out std_logic_vector(6 downto 0);   -- Display value for TL
 		  Temp_H   : out std_logic_vector(6 downto 0);  -- Display value for TH
-		  Temp_stat : out std_logic_vector(7 downto 0)); -- T_STAT en BCD (para el LED RGB)
+		  Temp_stat : out std_logic_vector(7 downto 0); -- T_STAT en BCD (para el LED RGB)
+		  Disp_F   : in    std_logic);
     end component;
 
     component PWM
@@ -102,7 +103,8 @@ architecture a_behavior of nexys_PICtop is
     signal switches       : std_logic_vector(7 downto 0);
     signal Temp_H, Temp_L : std_logic_vector(6 downto 0);
     signal Temp_stat      : std_logic_vector(7 downto 0);   -- T_STAT en BCD
-
+    signal Disp_F         : std_logic;
+    
 -- LED tricolor
     signal temp_bin               : unsigned(7 downto 0);   -- T_STAT en binario
     signal duty_r, duty_g, duty_b : unsigned(7 downto 0);   -- ciclos de trabajo (x/256)
@@ -169,7 +171,8 @@ begin
         duty_r <= shift_left(t - 15, k);
       end if;
     end process;
-
+    
+    Disp_F <= SW(13);
 -- Reset del clk_wiz: solo depende del switch (nunca de locked)
   reset_p <= not SW(15);
 
@@ -188,7 +191,8 @@ begin
         switches   => switches,
         Temp_L 	   => Temp_L,
         Temp_H     => Temp_H,
-        Temp_stat  => Temp_stat);
+        Temp_stat  => Temp_stat,
+        Disp_F     => Disp_F);
         
 -- Un PWM por componente; los tres comparten los 8 bits bajos del contador
 -- (f_PWM = 20 MHz / 256 ~ 78 kHz)

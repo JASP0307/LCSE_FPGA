@@ -4,7 +4,7 @@ Material en bruto para rellenar `LCSE- Plantilla Memoria Final.docx`. Va ordenad
 los apartados de la plantilla. La plantilla pide explicar **cómo** se resolvió cada reto,
 no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 
-Última actualización: 06/12/2026 (interrupción DMA → CPU: vector con `JMP` a la rutina y alcance de la rutina; sin implementar).
+Última actualización: 07/12/2026 (programa principal con conversión a Fahrenheit: decidido, PC de 9 bits en el ensamblador).
 
 ---
 
@@ -566,6 +566,44 @@ Comprobar y comentar:
     - No cubierto: una INT **durante** la rutina. Por la línea no puede ocurrir (~286 µs
       por comando) y XSim no admite `force` de VHDL-2008; haría falta un TB de CPU donde
       el TB haga de DMA.
+  - **Trabajo de fondo: conversión a Fahrenheit (decidido el 07/12; en marcha).** El
+    programa principal deja de ser `#MAIN JMP #MAIN`: convierte sin parar T_STAT (°C,
+    BCD) a °F y lo escribe en un **registro nuevo, 0x32**. Así la interrupción tiene
+    sentido: INT corta la conversión a medias, y la sombra del PC y el contexto de la ALU
+    guardan por fin un estado útil.
+    - **Displays:** un switch de la placa (`SW(13)`, entrada `Disp_F`) elige 0x31 (°C) o
+      0x32 (°F) antes de los decodificadores de `ep_ram`. T_STAT sigue en Celsius, así
+      que `ST`, `T` y el LED tricolor no cambian. 0x32 arranca en 0x75 (24 °C).
+    - **ROM:** el programa ocupaba 215 de 256 palabras y la conversión necesita unas 70.
+      Se amplía el **PC a 9 bits** (ROM de 512 palabras): `PC_reg`, su sombra y
+      `TMP_reg` (destino del salto); los datos siguen siendo de 8 bits.
+      `pic_asm.py` admite ya 512 palabras y saltos hasta 0x1FF, y da error con datos
+      de más de 0xFF. El PROGRAM actual sigue saliendo idéntico.
+      **Hecho y verificado (07/12):** en `CPU.vhd`, `PC_reg`, `PC_reg_backup` y `TMP_reg`
+      son de 9 bits; `Op_Fetch` guarda `ROM_Data(8 downto 0)` (si solo se rellenara con
+      un `'0'`, compilaría pero ningún salto pasaría de 0x0FF); el vector es
+      `"000000010"`; `ROM_Addr <= "000" & PC_reg`. La ROM ya decodificaba los 12 bits.
+      `tb_PICtop` con el PROGRAM de siempre: 29 comandos, 0 errores, 29 rutinas.
+      Lección: xvhdl no ve el desajuste 8 → 9 bits en una asignación; sale en xelab.
+    - **Registro 0x32 y `Disp_F`: hecho y verificado (07/12).** `T_FAH := X"32"` en
+      `PIC_pkg`; `ep_ram` pone 0x32 a 0x75 en el reset y elige la **dirección** que leen
+      los decodificadores (`Temp_Display <= T_STAT when Disp_F = '0' else T_FAH`), en
+      vez de multiplexar el byte: como solo hay dos valores, la síntesis lo reduce a un
+      2:1. `Temp_stat` (LED) sigue leyendo 0x31. `Disp_F` baja por `RAM` → `PICtop` →
+      `Nexys_PICtop` (`SW(13)`, pin U12, ya en el XDC). `tb_PICtop`: con `Disp_F = '1'`
+      los displays muestran 75 tras el reset y el LED sigue en 0x24; 0 errores.
+      `tb_DMA_RX`, `tb_ALU` y `tb_Nexys_PICtop_timing` a 0 errores.
+      Pendiente aparte: `tb_Terna` se quedó en el protocolo NINST (espera `FF` en 0x03)
+      desde que la DMA pasó a INT; hay que migrarlo como `tb_DMA_RX` (su caso propio es
+      el 8, el interbloqueo CPU↔DMA).
+    - **Algoritmo** (la ALU no multiplica ni divide, y 9·29 = 261 no cabe en 8 bits):
+      BCD → binario sin bucle (C = T − 6h); F = 2C + 32 − ⌊(C+2)/5⌋ (1,8 = 2 − 1/5,
+      redondeado, división por restas sucesivas); binario → BCD restando 10. Valores:
+      0→32, 13→55, 24→75, 29→84.
+    - **Variables propias en la RAM general** (no TMP = 0x41, que usa la rutina): la
+      interrupción salva los registros de la ALU y el PC, **no la RAM**.
+    - Carrera benigna: si `T` cambia T_STAT a mitad de vuelta, 0x32 tiene el valor
+      viejo durante una vuelta y se corrige en la siguiente.
   - **Diseño cerrado (06/12); siguiente paso: escribir el VHDL** (`PIC_pkg`, `CPU`, `ALU`,
     `DMA`, lo hace el usuario) y, por parte de Claude, `RETI` en `pic_asm.py`, el
     `PROGRAM` nuevo (`JMP #MAIN` en 0x000, vector en 0x002, `#MAIN JMP #MAIN`, rutina con

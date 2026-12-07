@@ -14,7 +14,8 @@ entity PICtop is
     switches : out std_logic_vector(7 downto 0);      -- Switch status bargraph
     Temp_L      : out std_logic_vector(6 downto 0);   -- Display value for TL
     Temp_H      : out std_logic_vector(6 downto 0);  -- Display value for TH
-    Temp_stat       : out std_logic_vector(7 downto 0));
+    Temp_stat       : out std_logic_vector(7 downto 0);
+    Disp_F   : in    std_logic);
 end PICtop;
 
 architecture behavior of PICtop is
@@ -53,7 +54,8 @@ architecture behavior of PICtop is
       Switches : out std_logic_vector(7 downto 0);
       Temp_L   : out std_logic_vector(6 downto 0);
       Temp_H   : out std_logic_vector(6 downto 0);
-      Temp_stat    : out   std_logic_vector(7 downto 0));
+      Temp_stat    : out   std_logic_vector(7 downto 0);
+      Disp_F   : in    std_logic);
   end component;
   
   ------------------------------------------------------------------------
@@ -202,7 +204,8 @@ begin  -- behavior
         Switches => switches,
         Temp_H   => Temp_H,
         Temp_L   => Temp_L,
-        Temp_stat    => Temp_stat);
+        Temp_stat    => Temp_stat,
+        Disp_F   => Disp_F);
         
    DMA_PHY: DMA
     port map (
