@@ -13,10 +13,18 @@
 --   p_watchdog    : Send_comm activo demasiado tiempo (interbloqueo)
 --   p_int_monitor : flujo de la interrupcion DMA -> CPU, ciclo a ciclo:
 --     * INT_ACK dura un ciclo y solo con INT = '1' y on_ISR = '0'
---     * tras INT_ACK: PC = 0x02 (vector), on_ISR = '1', PC sombra = 0x04
---     * al bajar on_ISR (RETI): PC = 0x04 (vuelta a #MAIN)
---     * con on_ISR = '0' la CPU solo ejecuta el arranque y #MAIN (PC <= 0x06)
+--     * tras INT_ACK: PC = 0x02 (vector), on_ISR = '1' y PC sombra dentro
+--       de #MAIN (la interrupcion puede llegar en cualquier punto del bucle)
+--     * al bajar on_ISR (RETI): PC = la sombra guardada en esa entrada
+--     * con on_ISR = '0' la CPU solo ejecuta el arranque y #MAIN
+--       (PC <= MAIN_END)
 --     * nadie escribe en 0x03 (NINST ya no existe)
+--   p_fah_monitor : cada escritura en 0x32 (T_FAH) vale F(T_STAT actual) o
+--     F(T_STAT anterior), en BCD. El anterior se admite por la carrera
+--     benigna: #MAIN copia T_STAT al empezar la vuelta y, si un comando T lo
+--     cambia a mitad, esa vuelta termina con el valor viejo. Cualquier otro
+--     valor (mezcla de dos temperaturas, cuenta mal) es error. Mide tambien
+--     el periodo del bucle (tiempo entre escrituras en 0x32).
 --   Usa los nombres internos de la CPU (CPU_PHY: PC_reg, PC_reg_backup,
 --   on_ISR) y de PICtop (INT, INT_ACK).
 --
@@ -32,7 +40,10 @@
 --   5. Termostato: T19 -> displays "19", ST? -> 19; T29; T31, T2X -> ER sin
 --      cambios; T00
 --   6. Comandos invalidos: X12, SX1, i41 (minuscula) -> ER
---   7. Final: los comandos A/T no han tocado los switches; numero total de
+--   7. Fahrenheit: con Disp_F = '1', T00..T29 (las 30 temperaturas); tras
+--      cada una los displays tienen que llegar a F = round(1,8 C + 32)
+--      (referencia independiente del algoritmo del programa)
+--   8. Final: los comandos A/T no han tocado los switches; numero total de
 --      bytes por RS232_TX
 --   Al final: una entrada a la rutina por comando y tantos RETI como
 --   entradas. (Una INT durante la rutina no puede provocarse por la linea:
@@ -70,6 +81,13 @@ architecture TestBench of tb_PICtop is
   constant BIT_PERIOD : time := 173 * T_CLK;    -- 8.65 us, igual que P1
   constant T_RESP     : time := 1 ms;           -- timeout de una respuesta
   constant T_SEND_MAX : time := 400 us;         -- Send_comm maximo (2 bytes)
+  constant T_FAH_MAX  : time := 300 us;         -- 0x32 al dia tras un T
+
+  -- Direcciones de la ROM (listado de pic_asm.py --list): #MAIN empieza en
+  -- 0x004 y su JMP #MAIN final ocupa 0x06F-0x070; la rutina empieza en 0x071.
+  -- Si cambia el PROGRAM, hay que actualizarlas.
+  constant MAIN_START : natural := 16#004#;
+  constant MAIN_END   : natural := 16#071#;     -- PC maximo fuera de la rutina
 
   type byte_array is array (natural range <>) of std_logic_vector(7 downto 0);
 
@@ -117,6 +135,31 @@ architecture TestBench of tb_PICtop is
     return SEGS(d);
   end seg;
 
+  -- Temperatura en BCD (0x00..0x29) -> grados C en binario
+  function bcd2nat (v : std_logic_vector(7 downto 0)) return natural is
+  begin
+    return to_integer(unsigned(v(7 downto 4))) * 10 +
+           to_integer(unsigned(v(3 downto 0)));
+  end bcd2nat;
+
+  -- Grados F de referencia: round(1,8 C + 32) = floor((18 C + 5) / 10) + 32.
+  -- No usa la formula del programa (2C + 32 - (C+2)/5): la contrasta.
+  function fah (c : natural) return natural is
+  begin
+    return (18 * c + 5) / 10 + 32;
+  end fah;
+
+  function nat2bcd (n : natural) return std_logic_vector is
+  begin
+    return std_logic_vector(to_unsigned(n / 10, 4)) &
+           std_logic_vector(to_unsigned(n mod 10, 4));
+  end nat2bcd;
+
+  function dig (n : natural) return character is
+  begin
+    return character'val(character'pos('0') + n);
+  end dig;
+
 -----------------------------------------------------------------------------
 -- Internal signals
 -----------------------------------------------------------------------------
@@ -143,6 +186,10 @@ architecture TestBench of tb_PICtop is
   signal err_int   : natural := 0;      -- flujo de la interrupcion
   signal n_isr     : natural := 0;      -- entradas a la rutina (INT_ACK)
   signal n_reti    : natural := 0;      -- salidas de la rutina (RETI)
+  signal err_fah   : natural := 0;      -- escrituras incorrectas en 0x32
+  signal n_fah     : natural := 0;      -- escrituras en 0x32 (vueltas de #MAIN)
+  signal n_fah_old : natural := 0;      -- de ellas, con la T anterior (carrera)
+  signal fah_period : time := 0 ns;     -- periodo maximo de #MAIN
 
 begin  -- TestBench
 
@@ -313,6 +360,7 @@ begin  -- TestBench
     variable prev_ack : std_logic := '0';
     variable prev_on  : std_logic := '0';
     variable after_ack : boolean := false;
+    variable saved_pc  : std_logic_vector(8 downto 0) := (others => '0');
 
     procedure bad (msg : string) is
     begin
@@ -333,17 +381,20 @@ begin  -- TestBench
         if on_isr /= '1' then
           bad("tras INT_ACK on_ISR no vale '1'");
         end if;
-        if unsigned(pc_bk) /= 16#004# then
+        if Is_X(pc_bk) or unsigned(pc_bk) < MAIN_START or
+           unsigned(pc_bk) >= MAIN_END then
           bad("tras INT_ACK la sombra del PC vale " & hex9(pc_bk) &
-              ", no 004 (#MAIN)");
+              ", fuera de #MAIN");
         end if;
+        saved_pc := pc_bk;
         after_ack := false;
       end if;
-      -- RETI: on_ISR baja y el PC vuelve a #MAIN
+      -- RETI: on_ISR baja y el PC vuelve justo donde se interrumpio #MAIN
       if prev_on = '1' and on_isr = '0' then
         retis := retis + 1;
-        if unsigned(pc) /= 16#004# then
-          bad("tras RETI el PC vale " & hex9(pc) & ", no 004 (#MAIN)");
+        if pc /= saved_pc then
+          bad("tras RETI el PC vale " & hex9(pc) & ", no " & hex9(saved_pc) &
+              " (donde se interrumpio)");
         end if;
       end if;
       -- INT_ACK: estado de entrada (ISR_CALL)
@@ -366,7 +417,7 @@ begin  -- TestBench
         bad("on_ISR no vale '0' ni '1'");
       end if;
       -- Fuera de la rutina solo se ejecutan el arranque y #MAIN
-      if on_isr = '0' and not Is_X(pc) and unsigned(pc) > 16#06# then
+      if on_isr = '0' and not Is_X(pc) and unsigned(pc) > MAIN_END then
         bad("fuera de la rutina el PC vale " & hex9(pc));
       end if;
       -- NINST ha desaparecido: nadie escribe en 0x03
@@ -378,6 +429,61 @@ begin  -- TestBench
       err_int  <= errs;
       n_isr    <= entries;
       n_reti   <= retis;
+    end loop;
+    wait;
+  end process;
+
+-----------------------------------------------------------------------------
+-- Monitor de 0x32 (T_FAH): a mitad de ciclo, cada escritura tiene que ser
+-- F(T_STAT) o F(T_STAT anterior). T_STAT se sigue por el puerto Temp_stat.
+-----------------------------------------------------------------------------
+
+  p_fah_monitor : process
+    alias databus  is << signal .tb_PICtop.UUT.databus      : std_logic_vector(7 downto 0) >>;
+    alias addr_mem is << signal .tb_PICtop.UUT.address_mem  : std_logic_vector(7 downto 0) >>;
+    alias we_mem   is << signal .tb_PICtop.UUT.write_en_mem : std_logic >>;
+    variable errs   : natural := 0;
+    variable writes : natural := 0;
+    variable olds   : natural := 0;
+    variable t_now  : std_logic_vector(7 downto 0) := X"24";
+    variable t_prev : std_logic_vector(7 downto 0) := X"24";
+    variable e_now, e_prev : std_logic_vector(7 downto 0);
+    variable t_last : time := 0 ns;
+    variable period : time := 0 ns;
+  begin
+    wait until Reset = '1';
+    while sim_done = '0' loop
+      wait until falling_edge(Clk);
+      if Temp_stat /= t_now then
+        t_prev := t_now;
+        t_now  := Temp_stat;
+      end if;
+      if we_mem = '1' and addr_mem = T_FAH then
+        writes := writes + 1;
+        e_now  := nat2bcd(fah(bcd2nat(t_now)));
+        e_prev := nat2bcd(fah(bcd2nat(t_prev)));
+        if databus = e_now then
+          null;
+        elsif databus = e_prev then
+          olds := olds + 1;
+        else
+          errs := errs + 1;
+          if errs <= 10 then
+            report "0x32 <- " & hex(databus) & " con T_STAT = " & hex(t_now) &
+                   " (esperado " & hex(e_now) & ", o " & hex(e_prev) &
+                   " si es la vuelta de la T anterior " & hex(t_prev) & ")"
+                   severity error;
+          end if;
+        end if;
+        if writes > 1 and now - t_last > period then
+          period := now - t_last;
+        end if;
+        t_last     := now;
+        fah_period <= period;
+        err_fah    <= errs;
+        n_fah     <= writes;
+        n_fah_old <= olds;
+      end if;
     end loop;
     wait;
   end process;
@@ -531,7 +637,26 @@ begin  -- TestBench
     cmd("i41", "ER");                   -- minuscula
 
     ---------------------------------------------------------------------------
-    report "CASO 7: comprobaciones finales";
+    report "CASO 7: conversion a Fahrenheit (Disp_F = '1')";
+    Disp_F <= '1';
+    for c in 0 to 29 loop
+      cmd("T" & dig(c / 10) & dig(c mod 10), "OK");
+      -- los displays tienen que llegar a F(c) antes de T_FAH_MAX
+      if Temp_H /= seg(fah(c) / 10) or Temp_L /= seg(fah(c) mod 10) then
+        wait until Temp_H = seg(fah(c) / 10) and Temp_L = seg(fah(c) mod 10)
+          for T_FAH_MAX;
+      end if;
+      check_disp(fah(c) / 10, fah(c) mod 10,
+                 "Disp_F = '1' tras T" & dig(c / 10) & dig(c mod 10));
+    end loop;
+    report "  T00..T29 -> displays en F correctos";
+    check(Temp_stat = X"29", "Tras T29 Temp_stat vale " & hex(Temp_stat));
+    Disp_F <= '0';
+    wait for 1 us;
+    check_disp(2, 9, "Tras volver a Disp_F = '0'");
+
+    ---------------------------------------------------------------------------
+    report "CASO 8: comprobaciones finales";
     check_switches(X"80", "Al final (A y T no deben tocar los switches)");
     wait for 2 * 11 * BIT_PERIOD;       -- no debe salir ningun byte de mas
     check(tx_cnt = n_resp, "Bytes por RS232_TX: " & integer'image(tx_cnt) &
@@ -546,13 +671,19 @@ begin  -- TestBench
     check(on_isr = '0' and int_s = '0', "Al final queda una INT o una rutina a medias");
 
     ---------------------------------------------------------------------------
+    check(n_fah > 0, "Nadie ha escrito en 0x32: #MAIN no calcula F");
+    report "#MAIN: " & integer'image(n_fah) & " vueltas, " &
+           integer'image(n_fah_old) & " con la T anterior (carrera benigna), " &
+           "periodo maximo " & time'image(fah_period);
     report "FIN: " & integer'image(n_cmd) & " comandos; errores estimulo=" &
            integer'image(errs) & " tramas_TX=" & integer'image(err_tx) &
            " bus=" & integer'image(err_bus) &
            " watchdog=" & integer'image(err_wdog) &
            " INT=" & integer'image(err_int) &
-           " (rutinas=" & integer'image(n_isr) & ")";
-    if errs + err_tx + err_bus + err_wdog + err_int = 0 then
+           " F=" & integer'image(err_fah) &
+           " (rutinas=" & integer'image(n_isr) &
+           ", vueltas de #MAIN=" & integer'image(n_fah) & ")";
+    if errs + err_tx + err_bus + err_wdog + err_int + err_fah = 0 then
       report "*** TEST PICtop SUPERADO ***";
     else
       report "*** TEST PICtop CON ERRORES ***" severity error;

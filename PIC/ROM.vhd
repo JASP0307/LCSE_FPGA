@@ -23,218 +23,325 @@ architecture AUTOMATIC of ROM is
 constant W0  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
 constant W1  : std_logic_vector(11 downto 0) :=X"004";
 constant W2  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
-constant W3  : std_logic_vector(11 downto 0) :=X"006";
-constant W4  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
-constant W5  : std_logic_vector(11 downto 0) :=X"004";
-constant W6  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W7  : std_logic_vector(11 downto 0) := X"000";
-constant W8  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W9  : std_logic_vector(11 downto 0) := X"041";
-constant W10  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W11  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W12  : std_logic_vector(11 downto 0) :=X"03F";
-constant W13  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W14  : std_logic_vector(11 downto 0) := X"049";
-constant W15  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W16  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W17  : std_logic_vector(11 downto 0) :=X"028";
-constant W18  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W19  : std_logic_vector(11 downto 0) := X"054";
-constant W20  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W21  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W22  : std_logic_vector(11 downto 0) :=X"056";
-constant W23  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W24  : std_logic_vector(11 downto 0) := X"053";
-constant W25  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W26  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W27  : std_logic_vector(11 downto 0) :=X"078";
-constant W28  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
-constant W29  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W30  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
-constant W31  : std_logic_vector(11 downto 0) := X"04F";
-constant W32  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W33  : std_logic_vector(11 downto 0) := X"004";
-constant W34  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
-constant W35  : std_logic_vector(11 downto 0) := X"04B";
-constant W36  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W37  : std_logic_vector(11 downto 0) := X"005";
-constant W38  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
-constant W39  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
-constant W40  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W41  : std_logic_vector(11 downto 0) := X"001";
-constant W42  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W43  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
-constant W44  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W45  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W46  : std_logic_vector(11 downto 0) := X"007";
-constant W47  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
-constant W48  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W49  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W50  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W51  : std_logic_vector(11 downto 0) := X"002";
-constant W52  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W53  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W3  : std_logic_vector(11 downto 0) :=X"071";
+constant W4  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_ACC;
+constant W5  : std_logic_vector(11 downto 0) := X"031";
+constant W6  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W7  : std_logic_vector(11 downto 0) := X"042";
+constant W8  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W9  : std_logic_vector(11 downto 0) := X"000";
+constant W10  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W11  : std_logic_vector(11 downto 0) := X"046";
+constant W12  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W13  : std_logic_vector(11 downto 0) := X"042";
+constant W14  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W15  : std_logic_vector(11 downto 0) := X"0F0";
+constant W16  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_AND;
+constant W17  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
+constant W18  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
+constant W19  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W20  : std_logic_vector(11 downto 0) := X"043";
+constant W21  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
+constant W22  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W23  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_B;
+constant W24  : std_logic_vector(11 downto 0) := X"043";
+constant W25  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W26  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W27  : std_logic_vector(11 downto 0) := X"042";
+constant W28  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_B;
+constant W29  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SUB;
+constant W30  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W31  : std_logic_vector(11 downto 0) := X"044";
+constant W32  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W33  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W34  : std_logic_vector(11 downto 0) := X"002";
+constant W35  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W36  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W37  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W38  : std_logic_vector(11 downto 0) := X"005";
+constant W39  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPL;
+constant W40  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W41  : std_logic_vector(11 downto 0) :=X"03D";
+constant W42  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SUB;
+constant W43  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W44  : std_logic_vector(11 downto 0) := X"045";
+constant W45  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W46  : std_logic_vector(11 downto 0) := X"046";
+constant W47  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W48  : std_logic_vector(11 downto 0) := X"001";
+constant W49  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W50  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W51  : std_logic_vector(11 downto 0) := X"046";
+constant W52  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W53  : std_logic_vector(11 downto 0) := X"045";
 constant W54  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W55  : std_logic_vector(11 downto 0) := X"001";
-constant W56  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W55  : std_logic_vector(11 downto 0) := X"005";
+constant W56  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPL;
 constant W57  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W58  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W59  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_INDXD_MEM;
-constant W60  : std_logic_vector(11 downto 0) := X"010";
-constant W61  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
-constant W62  : std_logic_vector(11 downto 0) :=X"01E";
-constant W63  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W64  : std_logic_vector(11 downto 0) := X"001";
-constant W65  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W66  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W67  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
-constant W68  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W69  : std_logic_vector(11 downto 0) := X"0FF";
-constant W70  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W71  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W72  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W73  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W74  : std_logic_vector(11 downto 0) := X"002";
-constant W75  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W76  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W77  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W78  : std_logic_vector(11 downto 0) := X"009";
-constant W79  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W58  : std_logic_vector(11 downto 0) :=X"03D";
+constant W59  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W60  : std_logic_vector(11 downto 0) :=X"02A";
+constant W61  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_ACC;
+constant W62  : std_logic_vector(11 downto 0) := X"044";
+constant W63  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W64  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W65  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_B;
+constant W66  : std_logic_vector(11 downto 0) := X"046";
+constant W67  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SUB;
+constant W68  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W69  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W70  : std_logic_vector(11 downto 0) := X"020";
+constant W71  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W72  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W73  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W74  : std_logic_vector(11 downto 0) := X"00A";
+constant W75  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W76  : std_logic_vector(11 downto 0) := X"000";
+constant W77  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W78  : std_logic_vector(11 downto 0) := X"046";
+constant W79  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPL;
 constant W80  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W81  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W82  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_INDXD_MEM;
-constant W83  : std_logic_vector(11 downto 0) := X"020";
-constant W84  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
-constant W85  : std_logic_vector(11 downto 0) :=X"01E";
-constant W86  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W87  : std_logic_vector(11 downto 0) := X"001";
-constant W88  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W89  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W90  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W91  : std_logic_vector(11 downto 0) := X"002";
-constant W92  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
-constant W93  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W94  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W95  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W96  : std_logic_vector(11 downto 0) := X"000";
-constant W97  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
-constant W98  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
-constant W99  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
-constant W100  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W81  : std_logic_vector(11 downto 0) :=X"065";
+constant W82  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SUB;
+constant W83  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W84  : std_logic_vector(11 downto 0) := X"045";
+constant W85  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W86  : std_logic_vector(11 downto 0) := X"046";
+constant W87  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W88  : std_logic_vector(11 downto 0) := X"001";
+constant W89  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W90  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W91  : std_logic_vector(11 downto 0) := X"046";
+constant W92  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W93  : std_logic_vector(11 downto 0) := X"045";
+constant W94  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W95  : std_logic_vector(11 downto 0) := X"00A";
+constant W96  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPL;
+constant W97  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W98  : std_logic_vector(11 downto 0) :=X"065";
+constant W99  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W100  : std_logic_vector(11 downto 0) :=X"052";
 constant W101  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
-constant W102  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W103  : std_logic_vector(11 downto 0) := X"041";
-constant W104  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W105  : std_logic_vector(11 downto 0) := X"002";
-constant W106  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W107  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W108  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W109  : std_logic_vector(11 downto 0) := X"0FF";
-constant W110  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W111  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W112  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W113  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_B;
-constant W114  : std_logic_vector(11 downto 0) := X"041";
-constant W115  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
-constant W116  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W117  : std_logic_vector(11 downto 0) := X"031";
-constant W118  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
-constant W119  : std_logic_vector(11 downto 0) :=X"01E";
-constant W120  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W121  : std_logic_vector(11 downto 0) := X"001";
-constant W122  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W123  : std_logic_vector(11 downto 0) := X"041";
-constant W124  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W125  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W126  : std_logic_vector(11 downto 0) :=X"08B";
-constant W127  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W128  : std_logic_vector(11 downto 0) := X"049";
-constant W129  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W130  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W131  : std_logic_vector(11 downto 0) :=X"0A0";
-constant W132  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W133  : std_logic_vector(11 downto 0) := X"054";
-constant W134  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
-constant W135  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W136  : std_logic_vector(11 downto 0) :=X"0B5";
-constant W137  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
-constant W138  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W139  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W140  : std_logic_vector(11 downto 0) := X"002";
-constant W141  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W142  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W143  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
-constant W144  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W145  : std_logic_vector(11 downto 0) := X"009";
-constant W146  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
-constant W147  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W148  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W149  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_INDXD_MEM & DST_A;
-constant W150  : std_logic_vector(11 downto 0) := X"020";
-constant W151  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
-constant W152  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W153  : std_logic_vector(11 downto 0) := X"005";
-constant W154  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
-constant W155  : std_logic_vector(11 downto 0) := X"041";
-constant W156  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W157  : std_logic_vector(11 downto 0) := X"004";
-constant W158  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
-constant W159  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
-constant W160  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W161  : std_logic_vector(11 downto 0) := X"002";
-constant W162  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
-constant W163  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W164  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
-constant W165  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W166  : std_logic_vector(11 downto 0) := X"007";
-constant W167  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
-constant W168  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
-constant W169  : std_logic_vector(11 downto 0) :=X"0CD";
-constant W170  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_INDXD_MEM & DST_A;
-constant W171  : std_logic_vector(11 downto 0) := X"010";
-constant W172  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
-constant W173  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W174  : std_logic_vector(11 downto 0) := X"005";
-constant W175  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
-constant W176  : std_logic_vector(11 downto 0) := X"053";
-constant W177  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W178  : std_logic_vector(11 downto 0) := X"004";
-constant W179  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
-constant W180  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
-constant W181  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W182  : std_logic_vector(11 downto 0) := X"031";
-constant W183  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W184  : std_logic_vector(11 downto 0) :="000011110000";
-constant W185  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_AND;
-constant W186  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
-constant W187  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
-constant W188  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
-constant W189  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
-constant W190  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W191  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
-constant W192  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W193  : std_logic_vector(11 downto 0) := X"004";
-constant W194  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
-constant W195  : std_logic_vector(11 downto 0) := X"031";
-constant W196  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
-constant W197  : std_logic_vector(11 downto 0) :="000000001111";
-constant W198  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_AND;
-constant W199  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
-constant W200  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
-constant W201  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W202  : std_logic_vector(11 downto 0) := X"005";
-constant W203  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
-constant W204  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
-constant W205  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
-constant W206  : std_logic_vector(11 downto 0) := X"045";
-constant W207  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W208  : std_logic_vector(11 downto 0) := X"004";
-constant W209  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
-constant W210  : std_logic_vector(11 downto 0) := X"052";
-constant W211  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
-constant W212  : std_logic_vector(11 downto 0) := X"005";
-constant W213  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
-constant W214  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
+constant W102  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W103  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W104  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W105  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W106  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_B;
+constant W107  : std_logic_vector(11 downto 0) := X"045";
+constant W108  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W109  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W110  : std_logic_vector(11 downto 0) := X"032";
+constant W111  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W112  : std_logic_vector(11 downto 0) :=X"004";
+constant W113  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W114  : std_logic_vector(11 downto 0) := X"000";
+constant W115  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W116  : std_logic_vector(11 downto 0) := X"041";
+constant W117  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W118  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W119  : std_logic_vector(11 downto 0) :=X"0AA";
+constant W120  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W121  : std_logic_vector(11 downto 0) := X"049";
+constant W122  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W123  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W124  : std_logic_vector(11 downto 0) :=X"093";
+constant W125  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W126  : std_logic_vector(11 downto 0) := X"054";
+constant W127  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W128  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W129  : std_logic_vector(11 downto 0) :=X"0C1";
+constant W130  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W131  : std_logic_vector(11 downto 0) := X"053";
+constant W132  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W133  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W134  : std_logic_vector(11 downto 0) :=X"0E3";
+constant W135  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W136  : std_logic_vector(11 downto 0) :=X"138";
+constant W137  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W138  : std_logic_vector(11 downto 0) := X"04F";
+constant W139  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W140  : std_logic_vector(11 downto 0) := X"004";
+constant W141  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W142  : std_logic_vector(11 downto 0) := X"04B";
+constant W143  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W144  : std_logic_vector(11 downto 0) := X"005";
+constant W145  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
+constant W146  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
+constant W147  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W148  : std_logic_vector(11 downto 0) := X"001";
+constant W149  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W150  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
+constant W151  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W152  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W153  : std_logic_vector(11 downto 0) := X"007";
+constant W154  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W155  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W156  : std_logic_vector(11 downto 0) :=X"138";
+constant W157  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W158  : std_logic_vector(11 downto 0) := X"002";
+constant W159  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W160  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W161  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W162  : std_logic_vector(11 downto 0) := X"001";
+constant W163  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W164  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W165  : std_logic_vector(11 downto 0) :=X"138";
+constant W166  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_INDXD_MEM;
+constant W167  : std_logic_vector(11 downto 0) := X"010";
+constant W168  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W169  : std_logic_vector(11 downto 0) :=X"089";
+constant W170  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W171  : std_logic_vector(11 downto 0) := X"001";
+constant W172  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W173  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W174  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
+constant W175  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W176  : std_logic_vector(11 downto 0) := X"0FF";
+constant W177  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W178  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W179  : std_logic_vector(11 downto 0) :=X"138";
+constant W180  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W181  : std_logic_vector(11 downto 0) := X"002";
+constant W182  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W183  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W184  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W185  : std_logic_vector(11 downto 0) := X"009";
+constant W186  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W187  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W188  : std_logic_vector(11 downto 0) :=X"138";
+constant W189  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_INDXD_MEM;
+constant W190  : std_logic_vector(11 downto 0) := X"020";
+constant W191  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W192  : std_logic_vector(11 downto 0) :=X"089";
+constant W193  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W194  : std_logic_vector(11 downto 0) := X"001";
+constant W195  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W196  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W197  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W198  : std_logic_vector(11 downto 0) := X"002";
+constant W199  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W200  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W201  : std_logic_vector(11 downto 0) :=X"138";
+constant W202  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W203  : std_logic_vector(11 downto 0) := X"000";
+constant W204  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W205  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W206  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W207  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W208  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTL;
+constant W209  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W210  : std_logic_vector(11 downto 0) := X"041";
+constant W211  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W212  : std_logic_vector(11 downto 0) := X"002";
+constant W213  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W214  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W215  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W216  : std_logic_vector(11 downto 0) := X"0FF";
+constant W217  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W218  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W219  : std_logic_vector(11 downto 0) :=X"138";
+constant W220  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_B;
+constant W221  : std_logic_vector(11 downto 0) := X"041";
+constant W222  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ADD;
+constant W223  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W224  : std_logic_vector(11 downto 0) := X"031";
+constant W225  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W226  : std_logic_vector(11 downto 0) :=X"089";
+constant W227  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W228  : std_logic_vector(11 downto 0) := X"001";
+constant W229  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W230  : std_logic_vector(11 downto 0) := X"041";
+constant W231  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W232  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W233  : std_logic_vector(11 downto 0) :=X"0F6";
+constant W234  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W235  : std_logic_vector(11 downto 0) := X"049";
+constant W236  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W237  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W238  : std_logic_vector(11 downto 0) :=X"10B";
+constant W239  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W240  : std_logic_vector(11 downto 0) := X"054";
+constant W241  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPE;
+constant W242  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W243  : std_logic_vector(11 downto 0) :=X"120";
+constant W244  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_UNCOND;
+constant W245  : std_logic_vector(11 downto 0) :=X"138";
+constant W246  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W247  : std_logic_vector(11 downto 0) := X"002";
+constant W248  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W249  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W250  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
+constant W251  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W252  : std_logic_vector(11 downto 0) := X"009";
+constant W253  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W254  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W255  : std_logic_vector(11 downto 0) :=X"138";
+constant W256  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_INDXD_MEM & DST_A;
+constant W257  : std_logic_vector(11 downto 0) := X"020";
+constant W258  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
+constant W259  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W260  : std_logic_vector(11 downto 0) := X"005";
+constant W261  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W262  : std_logic_vector(11 downto 0) := X"041";
+constant W263  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W264  : std_logic_vector(11 downto 0) := X"004";
+constant W265  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
+constant W266  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
+constant W267  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W268  : std_logic_vector(11 downto 0) := X"002";
+constant W269  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_ASCII2BIN;
+constant W270  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W271  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_INDX;
+constant W272  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W273  : std_logic_vector(11 downto 0) := X"007";
+constant W274  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_CMPG;
+constant W275  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & JMP_COND;
+constant W276  : std_logic_vector(11 downto 0) :=X"138";
+constant W277  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_INDXD_MEM & DST_A;
+constant W278  : std_logic_vector(11 downto 0) := X"010";
+constant W279  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
+constant W280  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W281  : std_logic_vector(11 downto 0) := X"005";
+constant W282  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W283  : std_logic_vector(11 downto 0) := X"053";
+constant W284  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W285  : std_logic_vector(11 downto 0) := X"004";
+constant W286  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
+constant W287  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
+constant W288  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W289  : std_logic_vector(11 downto 0) := X"031";
+constant W290  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W291  : std_logic_vector(11 downto 0) :="000011110000";
+constant W292  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_AND;
+constant W293  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
+constant W294  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
+constant W295  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
+constant W296  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_SHIFTR;
+constant W297  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W298  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
+constant W299  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W300  : std_logic_vector(11 downto 0) := X"004";
+constant W301  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_MEM & DST_A;
+constant W302  : std_logic_vector(11 downto 0) := X"031";
+constant W303  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_B;
+constant W304  : std_logic_vector(11 downto 0) :="000000001111";
+constant W305  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_AND;
+constant W306  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_ACC & DST_A;
+constant W307  : std_logic_vector(11 downto 0) :=X"0" & TYPE_1 & ALU_BIN2ASCII;
+constant W308  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W309  : std_logic_vector(11 downto 0) := X"005";
+constant W310  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
+constant W311  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
+constant W312  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W313  : std_logic_vector(11 downto 0) := X"045";
+constant W314  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W315  : std_logic_vector(11 downto 0) := X"004";
+constant W316  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & LD & SRC_CONSTANT & DST_ACC;
+constant W317  : std_logic_vector(11 downto 0) := X"052";
+constant W318  : std_logic_vector(11 downto 0) :=X"0" & TYPE_3 & WR & SRC_ACC & DST_MEM;
+constant W319  : std_logic_vector(11 downto 0) := X"005";
+constant W320  : std_logic_vector(11 downto 0) :=X"0" & TYPE_4 & "000000";
+constant W321  : std_logic_vector(11 downto 0) :=X"0" & TYPE_2 & RETI;
  
  
 begin  -- AUTOMATIC
@@ -456,6 +563,113 @@ with Program_counter select
  W212 when X"0D4",
  W213 when X"0D5",
  W214 when X"0D6",
+ W215 when X"0D7",
+ W216 when X"0D8",
+ W217 when X"0D9",
+ W218 when X"0DA",
+ W219 when X"0DB",
+ W220 when X"0DC",
+ W221 when X"0DD",
+ W222 when X"0DE",
+ W223 when X"0DF",
+ W224 when X"0E0",
+ W225 when X"0E1",
+ W226 when X"0E2",
+ W227 when X"0E3",
+ W228 when X"0E4",
+ W229 when X"0E5",
+ W230 when X"0E6",
+ W231 when X"0E7",
+ W232 when X"0E8",
+ W233 when X"0E9",
+ W234 when X"0EA",
+ W235 when X"0EB",
+ W236 when X"0EC",
+ W237 when X"0ED",
+ W238 when X"0EE",
+ W239 when X"0EF",
+ W240 when X"0F0",
+ W241 when X"0F1",
+ W242 when X"0F2",
+ W243 when X"0F3",
+ W244 when X"0F4",
+ W245 when X"0F5",
+ W246 when X"0F6",
+ W247 when X"0F7",
+ W248 when X"0F8",
+ W249 when X"0F9",
+ W250 when X"0FA",
+ W251 when X"0FB",
+ W252 when X"0FC",
+ W253 when X"0FD",
+ W254 when X"0FE",
+ W255 when X"0FF",
+ W256 when X"100",
+ W257 when X"101",
+ W258 when X"102",
+ W259 when X"103",
+ W260 when X"104",
+ W261 when X"105",
+ W262 when X"106",
+ W263 when X"107",
+ W264 when X"108",
+ W265 when X"109",
+ W266 when X"10A",
+ W267 when X"10B",
+ W268 when X"10C",
+ W269 when X"10D",
+ W270 when X"10E",
+ W271 when X"10F",
+ W272 when X"110",
+ W273 when X"111",
+ W274 when X"112",
+ W275 when X"113",
+ W276 when X"114",
+ W277 when X"115",
+ W278 when X"116",
+ W279 when X"117",
+ W280 when X"118",
+ W281 when X"119",
+ W282 when X"11A",
+ W283 when X"11B",
+ W284 when X"11C",
+ W285 when X"11D",
+ W286 when X"11E",
+ W287 when X"11F",
+ W288 when X"120",
+ W289 when X"121",
+ W290 when X"122",
+ W291 when X"123",
+ W292 when X"124",
+ W293 when X"125",
+ W294 when X"126",
+ W295 when X"127",
+ W296 when X"128",
+ W297 when X"129",
+ W298 when X"12A",
+ W299 when X"12B",
+ W300 when X"12C",
+ W301 when X"12D",
+ W302 when X"12E",
+ W303 when X"12F",
+ W304 when X"130",
+ W305 when X"131",
+ W306 when X"132",
+ W307 when X"133",
+ W308 when X"134",
+ W309 when X"135",
+ W310 when X"136",
+ W311 when X"137",
+ W312 when X"138",
+ W313 when X"139",
+ W314 when X"13A",
+ W315 when X"13B",
+ W316 when X"13C",
+ W317 when X"13D",
+ W318 when X"13E",
+ W319 when X"13F",
+ W320 when X"140",
+ W321 when X"141",
     X"0" & TYPE_1 & ALU_ADD when others;
  
 end AUTOMATIC;
