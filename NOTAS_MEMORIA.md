@@ -4,7 +4,7 @@ Material en bruto para rellenar `LCSE- Plantilla Memoria Final.docx`. Va ordenad
 los apartados de la plantilla. La plantilla pide explicar **cómo** se resolvió cada reto,
 no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 
-Última actualización: 07/12/2026 (programa principal con conversión a Fahrenheit: decidido, PC de 9 bits en el ensamblador).
+Última actualización: 08/12/2026 (conversión a Fahrenheit en `#MAIN`: escrita y verificada en XSim).
 
 ---
 
@@ -566,7 +566,8 @@ Comprobar y comentar:
     - No cubierto: una INT **durante** la rutina. Por la línea no puede ocurrir (~286 µs
       por comando) y XSim no admite `force` de VHDL-2008; haría falta un TB de CPU donde
       el TB haga de DMA.
-  - **Trabajo de fondo: conversión a Fahrenheit (decidido el 07/12; en marcha).** El
+  - **Trabajo de fondo: conversión a Fahrenheit (decidido el 07/12; hecho y verificado
+    el 08/12).** El
     programa principal deja de ser `#MAIN JMP #MAIN`: convierte sin parar T_STAT (°C,
     BCD) a °F y lo escribe en un **registro nuevo, 0x32**. Así la interrupción tiene
     sentido: INT corta la conversión a medias, y la sombra del PC y el contexto de la ALU
@@ -604,6 +605,45 @@ Comprobar y comentar:
       interrupción salva los registros de la ALU y el PC, **no la RAM**.
     - Carrera benigna: si `T` cambia T_STAT a mitad de vuelta, 0x32 tiene el valor
       viejo durante una vuelta y se corrige en la siguiente.
+    - **`#MAIN` escrito (08/12), 0x004–0x070 (107 palabras; ROM 322 de 512).** Detalles
+      para explicar:
+      - **Copia de T_STAT al empezar la vuelta** (`TCOPIA`, 0x42) y todo el cálculo sale
+        de ella. Si se leyera T_STAT dos veces, una `T` entre las dos lecturas mezclaría
+        la decena de una temperatura con las unidades de otra. Con la copia, cada
+        escritura en 0x32 es F de *una* temperatura: la nueva o la de antes.
+      - **6h = 4h + 2h** con desplazamientos: `AND XF0` deja 16h; dos `SHIFTR` → 4h
+        (guardado en `FACTOR`), uno más → 2h; se suman.
+      - **División por restas sucesivas** (por 5 y luego por 10, mismo esquema):
+        comparar **antes** de la primera resta (si no, con C+2 < 5 la resta da la vuelta:
+        2 − 5 = 0xFD); `CMPL` + `JMPT #CONTx` + `JMP #DIVLOOPx`.
+      - **No hay registro libre para el contador:** A y B los usa la resta, ACC lo
+        machaca cada `SUB`, e INDEX solo se escribe (no se lee ni se incrementa). Resto y
+        contador viven en la RAM general (`RESTO`, `COUNTER`) y se recargan cada vuelta.
+        `COUNTER` se pone a 0 antes de cada división, y como vale 0 si no se resta nunca,
+        la salida temprana salta directa a `#CONTx` sin caso especial.
+      - Trampa probada y descartada: invertir el bucle (`CMPG` con 4 y saltar atrás)
+        ahorra el `JMP`, pero deja B = 4 para la siguiente resta; recargar B cuesta lo
+        mismo que el `JMP`, así que no se gana nada.
+      - `#CONT2` en la salida temprana (F < 10) usaría un `RESTO` viejo, pero no puede
+        ocurrir: F ≥ 32.
+      - Mientras se escribía, un simulador de juguete en Python del bucle `#MAIN` sirvió
+        para trazar los 30 valores sin pasar por XSim cada vez.
+    - **Verificación en XSim (08/12), `tb_PICtop` ampliado:**
+      - Monitor de interrupción adaptado: ahora `#MAIN` es largo, así que la sombra del
+        PC tiene que caer dentro de `#MAIN` (0x004–0x070) y RETI tiene que devolver el
+        PC exactamente a esa sombra (antes se comprobaba 0x004 fijo).
+      - Monitor nuevo `p_fah_monitor`: cada escritura en 0x32 tiene que ser F(T_STAT) o
+        F(T_STAT anterior), con una referencia **independiente** del algoritmo:
+        round(1,8 C + 32) = ⌊(18C + 5)/10⌋ + 32.
+      - Caso 7: con `Disp_F = '1'`, `T00`…`T29` y los displays tienen que llegar a °F.
+      - Resultado: 59 comandos, 59 rutinas, 0 errores; 737 vueltas de `#MAIN`, 31 de
+        ellas con la T anterior (la carrera benigna, una por `T` aprox.). Periodo máximo
+        de la vuelta 151,8 µs (incluye una rutina con su `SEND`; sin interrupción la
+        vuelta es mucho más corta).
+      - Prueba de mutación: con `LD .B, X21` (+33 en vez de +32) el monitor da error en
+        la primera escritura (0x76 en vez de 0x75). El TB sí detecta fallos.
+      - Si cambia el `PROGRAM`, hay que actualizar `MAIN_START`/`MAIN_END` en el TB
+        (salen de `pic_asm.py --list`).
   - **Diseño cerrado (06/12); siguiente paso: escribir el VHDL** (`PIC_pkg`, `CPU`, `ALU`,
     `DMA`, lo hace el usuario) y, por parte de Claude, `RETI` en `pic_asm.py`, el
     `PROGRAM` nuevo (`JMP #MAIN` en 0x000, vector en 0x002, `#MAIN JMP #MAIN`, rutina con
