@@ -408,8 +408,17 @@ Comprobar y comentar:
       trabajo propio. Si la CPU espera sin hacer nada (no hay NOP en el ISA: habría que
       usar un salto a sí misma o un estado de espera), no se gana nada y apenas queda
       contexto que guardar.
-    - Pendiente: el peor retraso con interrupción (terminar la instrucción en curso
-      hasta `Idle` + los estados del salto al vector).
+    - **Retraso con interrupción (calculado el 08/12 a partir del VHDL, caso de ejemplo).**
+      Detalle importante: tras ceder el bus (`Receive`), la CPU va a **`Fetch`, no a
+      `Idle`**, así que siempre ejecuta una instrucción entera antes de poder ver INT.
+      Ejemplo con el tercer byte de un comando llegando mientras `#MAIN` va por el
+      `SUB` de 0x02A (cifras contadas desde el ciclo en que INT ya vale 1):
+      `Receive` → `Fetch` → `Decode` → `Execute` → `Idle` (ve INT: **4 ciclos**) →
+      `ISR_CALL` → `Idle` → `Fetch`/`Decode`/`Op_Fetch`/`Execute` del `JMP #RUTINA` →
+      `Idle` → `Fetch` de la primera instrucción de la rutina: **12 ciclos = 600 ns**.
+      Un `SUB` no lleva operando: si la instrucción en curso lo lleva, se suma el ciclo
+      de `Op_Fetch`. El peor caso lo marca la instrucción más larga de `#MAIN`; aun así
+      sigue siendo despreciable frente a los ≈95,5 µs que tarda cada byte.
   - **Decidido o razonado hasta ahora:**
     - Fuente de INT: la **DMA**, que es quien sabe que han llegado los 3 bytes.
     - INT_Ack hace falta: si INT sigue activa tras RETI, la CPU la volvería a atender
@@ -605,7 +614,7 @@ Comprobar y comentar:
       interrupción salva los registros de la ALU y el PC, **no la RAM**.
     - Carrera benigna: si `T` cambia T_STAT a mitad de vuelta, 0x32 tiene el valor
       viejo durante una vuelta y se corrige en la siguiente.
-    - **`#MAIN` escrito (08/12), 0x004–0x070 (107 palabras; ROM 322 de 512).** Detalles
+    - **`#MAIN` escrito (08/12), 0x004–0x070 (109 palabras; ROM 322 de 512).** Detalles
       para explicar:
       - **Copia de T_STAT al empezar la vuelta** (`TCOPIA`, 0x42) y todo el cálculo sale
         de ella. Si se leyera T_STAT dos veces, una `T` entre las dos lecturas mezclaría
