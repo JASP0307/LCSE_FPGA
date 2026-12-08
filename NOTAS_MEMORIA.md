@@ -644,6 +644,7 @@ Comprobar y comentar:
         la primera escritura (0x76 en vez de 0x75). El TB sí detecta fallos.
       - Si cambia el `PROGRAM`, hay que actualizar `MAIN_START`/`MAIN_END` en el TB
         (salen de `pic_asm.py --list`).
+    - **Probado en placa (08/12): funciona.** `SW(13)` cambia los displays entre °C y °F.
   - **Diseño cerrado (06/12); siguiente paso: escribir el VHDL** (`PIC_pkg`, `CPU`, `ALU`,
     `DMA`, lo hace el usuario) y, por parte de Claude, `RETI` en `pic_asm.py`, el
     `PROGRAM` nuevo (`JMP #MAIN` en 0x000, vector en 0x002, `#MAIN JMP #MAIN`, rutina con
