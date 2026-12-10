@@ -25,6 +25,30 @@ Mejoras: rellenar con las del RS‑232 (P1) y las que se hagan después (ver `Me
 
 ---
 
+## Figuras de la memoria (hechas el 10/12/2026)
+En `memoria/figuras/`: un `.drawio` editable y su `.png` (exportado a escala 3) por figura.
+Los generadores en Python están en `memoria/figuras/generadores/`
+(`bash build.sh fig1 fig2 …`). Si se retoca un `.drawio` a mano, **no volver a generarlo**,
+porque se perderían los retoques.
+
+| Figura | Apartado | Qué cuenta del «cómo» |
+|---|---|---|
+| `fig1_sistema` | 2.1 general | arbitraje (OR `dma_owns_bus` + multiplexor 2:1), `Databus` triestado único, 3 pares de handshake |
+| `fig2_cpu_fsm` | 2.1 CPU/INT | `ISR_CALL` en un ciclo, prioridad ① `DMA_RQ` ② INT ③ Fetch, RETI directo a `Execute`, Receive → Fetch |
+| `fig3_cpu_pc_rom` | 2.1 CPU/INT | multiplexor del siguiente PC (PC+1, TMP, sombra, vector 0x002), `on_ISR`, mapa de la ROM con el límite 0x100 |
+| `fig4_dma` | 2.1 DMA | FSM con `RxBusReq → TxSend` (interbloqueo), `cnt`/`tx_cnt` + base, flag INT S/R |
+| `fig5_alu` | 2.1 ALU | registros separados del núcleo, `res_X ← X` por defecto, sombras, triestado `op_oeacc` |
+| `fig6_ram` | 2.1 RAM | decodificación de bancos, bit 0 de los switches, multiplexor °C/°F con `Disp_F`, gp_ram 0..255 |
+| `fig7_cronograma` | 2.1 comunicación | comando `I41` → `OK`: 3 bytes con `DMA_RQ`/`DMA_ACK`, INT/INT_ACK, ~12 ciclos hasta la rutina, la CPU espera en Transmit a que salga el 1.er byte |
+
+Código de colores (lo eligió el usuario): **rojo = mejora** (8E1, ROM de 512 palabras/PC de
+9 bits, 0x32 °F + `Disp_F`, `Temp_stat` para el LED tricolor, `#MAIN` en °F);
+**discontinuo = añadido para la interrupción** (es un reto de la tabla, no una mejora); trazo
+grueso = bus. En `fig6` el multiplexor °C/°F se dibuja sobre los datos, pero en el VHDL elige la
+*dirección* (`Temp_Display`); funcionalmente es lo mismo y conviene decirlo en el texto.
+
+---
+
 ## 1) Introducción (ideas)
 - Microcontrolador de aplicación específica en VHDL con arquitectura Harvard: ROM de
   programa de 12 bits y RAM de datos de 8 bits.
