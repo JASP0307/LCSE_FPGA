@@ -20,3 +20,7 @@ vivado_pid*.zip
 # Basura del sistema
 bash.exe.stackdump
 *.stackdump
+
+# Copias de seguridad de draw.io
+*.drawio.bkp
+*.drawio.dtmp
