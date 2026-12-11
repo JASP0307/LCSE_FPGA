@@ -4,7 +4,7 @@ Material en bruto para rellenar `LCSE- Plantilla Memoria Final.docx`. Va ordenad
 los apartados de la plantilla. La plantilla pide explicar **cómo** se resolvió cada reto,
 no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 
-Última actualización: 08/12/2026 (conversión a Fahrenheit en `#MAIN`: escrita y verificada en XSim).
+Última actualización: 11/12/2026 (simulación con retardos post‑PAR superada con `tb_Nexys_PICtop_timing`).
 
 ---
 
@@ -16,9 +16,9 @@ no repetir el enunciado. Límite: 10 páginas más las mejoras, en Arial 12.
 | ALU | **SÍ** | `tb_ALU`: 0 errores de comprobación y 0 de bus (21/11) |
 | Sistema completo sin interrupción | **SÍ** (simulación) | `tb_PICtop`: 29 comandos, 0 errores, también desde el proyecto de Vivado (23/11). Falta en placa |
 | Sistema completo con interrupción | **SÍ** (simulación) | Rama `interrupcion`: `tb_PICtop` con 29 comandos, 0 errores, 29 entradas a la rutina y 29 RETI (07/12). Falta en placa |
-| Simulación Behavioral funcionando | **SÍ** | `tb_ALU`, `tb_Terna` y `tb_PICtop` sin errores (23/11) |
-| Simulación con retardos funcionando | pendiente | post-PAR prevista para otra sesión |
-| Síntesis sin errores | pendiente | la última síntesis (17/11) fallaba en la ALU, ya corregida |
+| Simulación Behavioral funcionando | **SÍ** | `tb_ALU`, `tb_Terna` y `tb_PICtop` sin errores (23/11); `tb_PICtop` con interrupción y °F, 59 comandos (08/12); `tb_Nexys_PICtop_timing` (top de placa, 8 casos) 20/20 bytes, 0 errores desde el proyecto (10/12) |
+| Simulación con retardos funcionando | **SÍ** | Post‑implementación con SDF (corner lento), el mismo `tb_Nexys_PICtop_timing`: 8 casos, 20/20 bytes, 0 errores (10/12). Ver 2.2 |
+| Síntesis sin errores | **SÍ** | síntesis + implementación + bitstream sin errores; a 20 MHz WNS = 35,56 ns, WHS = 0,037 ns (10/12) |
 | Sistema funcionando en placa | pendiente | top `Nexys_PICtop` por USB‑UART |
 
 Mejoras: rellenar con las del RS‑232 (P1) y las que se hagan después (ver `MejorasPIC.pdf`).
@@ -344,6 +344,61 @@ Errores encontrados y corregidos en la ALU (útil para "retos superados"):
   `I41`→`OK` + LED4, `SI4`→`S1`; reset en marcha que borra los switches y reengancha,
   `SI4`→`S0`. 0 errores y 6/6 bytes. Validación: con el bucle de reset de la primera
   versión da 8 errores.
+- **`tb_Nexys_PICtop_timing` ampliado y simulación con retardos (10/12, para el oral):**
+  - Casos nuevos: 7, displays en °F con `SW(13)` (32, 41 y 84 tras una vuelta de `#MAIN`,
+    < 200 µs; al bajar el switch vuelve a °C); 8, `I81` → `ER` sin tocar los LEDs; y en el
+    6, `SW(14)` (factor ×2: con T00 el azul baja de 112 a 28). 8 casos, 20 bytes.
+  - Para no esperar el multiplexado de los displays (3,3 ms por dígito, caro con
+    retardos) se comprueba el dígito que esté encendido; solo para 84 se esperan los dos.
+  - **El UUT se instancia con `component`, no con `entity work.`**: en la simulación con
+    retardos el UUT es el netlist en **Verilog** (`write_verilog -mode timesim` + SDF;
+    Vivado no genera timesim en VHDL) y desde VHDL un módulo Verilog solo se enlaza a
+    través de un componente.
+  - **Behavioral** (desde el proyecto): 0 errores, 20/20 bytes, 10,46 ms simulados, ~1 min.
+    Prueba de mutación: esperar 85 °F en vez de 84 da `SIMULACION CON ERRORES`.
+  - **Post‑implementación timing** (Run Simulation → Run Post‑Implementation Timing
+    Simulation): SDF del corner lento retroanotado sobre `tb_Nexys_PICtop_timing/UUT`;
+    0 errores, 20/20 bytes, todas las salidas iguales que en behavioral. Tarda ~23 min
+    (elaboración 63 s). El PIC sale de reset 1,064 µs después de subir `SW(15)`
+    (1,055 µs en behavioral).
+  - **Avisos `$width` (para explicarlos en el oral):** 12 avisos, todos 10 ns después de
+    bajar `SW(15)` con el sistema en marcha (caso 5, t ≈ 3319,246 µs): al entrar el MMCM
+    en reset deja un último pulso de reloj de ~415 ps (mínimo 500 ps) en los FF de CPU,
+    DMA, RS232 y FIFO. Es inofensivo porque `locked` cae a la vez y el PIC entra en reset
+    (y sigue en reset ~1 ms hasta que el reloj vuelve a enganchar); todo lo de después
+    sale bien. En el arranque inicial no aparece. Mejora posible: activar en el `clk_wiz`
+    la salida con *safe clock startup* (BUFGCE habilitado por `locked`), que no deja
+    pasar pulsos durante el reset ni el enganche.
+  - **Ondas para el oral (11/12)**, generadas con XSim y comprobadas al volver a abrirlas:
+    - `sim_1/new/tb_Nexys_PICtop_timing.wcfg` (behavioral, la que abre sim_1): 6 grupos.
+      1, reloj y arranque (`clk`, `locked`). 2, USB‑UART y FIFO. 3, DMA y bus
+      (`PresentState`, `DMA_RQ`/`DMA_ACK`, `address`, `databus`, `Send_comm`, `READY`).
+      4, interrupción (`INT`, `INT_ACK`, `current_state` con `ISR_CALL`, `on_ISR`, PC y su
+      sombra, `INS_reg`). 5, ALU y contexto (`alu_op`, A/B/ACC y sus `_backup`,
+      flags). 6, °C/°F y salidas (0x31, 0x32, `Temp_Display`, displays y LED RGB).
+    - `sim_1/new/tb_Nexys_PICtop_timing_time_impl.wcfg` (con retardos; abrirla a mano con
+      File → Open Waveform Configuration): solo redes que existen en el netlist.
+    - 7 marcadores en las dos: (1) `locked` 41,455 µs; (2) INT de `I41` 362,32 µs, con el
+      PC en 0x057 dentro de `#MAIN`; (3) fin de la rutina 464,72 µs, el PC vuelve a
+      0x059 = sombra (la instrucción en curso se termina antes de saltar); (4) reset en
+      marcha 3319,22 µs; (5) INT de `T05` con `SW(13)` = 1, 6659,19 µs; (6) 0x32 pasa de
+      32 a 41 en 6801,7 µs (142 µs después de la INT: la rutina y luego la vuelta de
+      `#MAIN`); (7) INT de `I81` → `ER`, 10 245,29 µs.
+  - **Diferencias behavioral ↔ netlist (para explicarlas en el oral):**
+    - **Retardo:** `INT` sube 13 ns después que en behavioral (362,333 frente a 362,320 µs)
+      y `DMA_RQ` 14 ns: es el tiempo de reloj→Q más el rutado.
+    - **Glitches:** `DMA_RQ` tiene los mismos 3 flancos por comando y además pulsos de
+      ≤ 0,25 ns (lógica combinacional). No hacen daño porque la CPU solo lo muestrea en
+      el flanco de reloj, y el análisis estático garantiza que se ha estabilizado antes.
+    - **`INT_ACK` desaparece:** es combinacional (vale 1 en `ISR_CALL`) y la síntesis lo
+      mete dentro de la DMA, que lo deduce de `on_ISR` y del estado. En el netlist hay
+      una red llamada `INT_ACK` en PICtop, pero es **otra señal** (cambia en cada
+      instrucción): los nombres del netlist no siempre corresponden al VHDL.
+    - **Bus triestado → multiplexor:** `databus` vale `ZZ` en behavioral cuando nadie
+      lo conduce y `00` en el netlist: en una FPGA no hay triestados internos.
+    - Los estados (`current_state`, `PresentState`) salen como bits codificados
+      (`FSM_sequential`/`FSM_onehot`), y la RAM como biestables sueltos: por eso en
+      la onda con retardos no se ven los nombres de estado ni 0x31/0x32.
 - Pendiente: prueba con un terminal a **115200 8E1** (paridad Even) enviando los comandos
   de la tabla.
 
@@ -723,8 +778,8 @@ Limpieza del 23/11 (el `.xpr` solo contiene ya lo de la 2b):
    con `tb_Nexys_PICtop_timing` superado).
 4. Limpieza del proyecto (quitar `tb_DMA_RX`, los `tb_PICtop` antiguos, el `RS232_test`
    duplicado y lo de PICtop2), síntesis, implementación y bitstream.
-5. Simulación post‑síntesis/post‑PAR con `tb_Nexys_PICtop_timing` y prueba en placa con un terminal a
-   115200 8E1.
+5. ~~Simulación post‑PAR con `tb_Nexys_PICtop_timing`~~ (hecha el 10/12, 0 errores).
+   Falta la prueba en placa completa con un terminal a 115200 8E1 (`PRUEBAS_PLACA.md`).
 6. Interrupción DMA → CPU (análisis del 03/12 en 2.4). Seguir por el software: qué
    líneas de `PIC/PROGRAM` desaparecen, qué queda en el programa principal, dónde
    empieza y acaba la rutina, qué sustituye a `JMP #INIT` y si NINST sigue haciendo
