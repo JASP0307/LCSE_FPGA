@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_Nexys_PICtop_timing_time_impl.wdb" id="1">
+         <top_modules>
+            <top_module name="glbl" />
+            <top_module name="tb_Nexys_PICtop_timing" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+      <ZoomStartTime time="0.000000 us"></ZoomStartTime>
+      <ZoomEndTime time="10500.000000 us"></ZoomEndTime>
+      <Cursor1Time time="362320.000 ns"></Cursor1Time>
+   </zoom_setting>
+   <column_width_setting>
+   </column_width_setting>
+   <WVObjectSize size="5" />
+   <wave_markers>
+      <marker time="41455000" label="1 Arranque: locked sube" />
+      <marker time="362320000" label="2 INT de I41 (PC = 0x057 en #MAIN)" />
+      <marker time="464720000" label="3 Fin de la rutina: PC vuelve a 0x059" />
+      <marker time="3319220000" label="4 Reset en marcha (SW15 = 0)" />
+      <marker time="6659190000" label="5 INT de T05 con SW13 = 1 (F)" />
+      <marker time="6801700000" label="6 0x32 pasa de 32 a 41 (F)" />
+      <marker time="10245290000" label="7 INT de I81 (respuesta ER)" />
+   </wave_markers>
+   <wvobject fp_name="group1" type="group">
+      <obj_property name="label">1. Reloj y arranque</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CLK100MHZ" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">CLK100MHZ</obj_property>
+         <obj_property name="ObjectShortName">CLK100MHZ</obj_property>
+         <obj_property name="label">CLK100MHZ (placa)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/clk" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+         <obj_property name="label">clk 20 MHz (MMCM + BUFG)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/locked" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">locked</obj_property>
+         <obj_property name="ObjectShortName">locked</obj_property>
+         <obj_property name="label">locked (= reset del PIC)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/SW" type="array">
+         <obj_property name="ElementShortName">SW[15:0]</obj_property>
+         <obj_property name="ObjectShortName">SW[15:0]</obj_property>
+         <obj_property name="Radix">BINARYRADIX</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/LED" type="array">
+         <obj_property name="ElementShortName">LED[15:0]</obj_property>
+         <obj_property name="ObjectShortName">LED[15:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group7" type="group">
+      <obj_property name="label">2. USB-UART</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UART_TXD_IN" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">UART_TXD_IN</obj_property>
+         <obj_property name="ObjectShortName">UART_TXD_IN</obj_property>
+         <obj_property name="label">UART_TXD_IN (PC -&gt; FPGA)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/RCVD_Data" type="array">
+         <obj_property name="ElementShortName">RCVD_Data[7:0]</obj_property>
+         <obj_property name="ObjectShortName">RCVD_Data[7:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/Empty" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">Empty</obj_property>
+         <obj_property name="ObjectShortName">Empty</obj_property>
+         <obj_property name="label">Empty (FIFO)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UART_RXD_OUT" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">UART_RXD_OUT</obj_property>
+         <obj_property name="ObjectShortName">UART_RXD_OUT</obj_property>
+         <obj_property name="label">UART_RXD_OUT (FPGA -&gt; PC)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/tx_cnt" type="other">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">tx_cnt</obj_property>
+         <obj_property name="ObjectShortName">tx_cnt</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">tx_cnt (bytes recibidos por el TB)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/err_tx" type="other">
+         <obj_property name="ElementShortName">err_tx</obj_property>
+         <obj_property name="ObjectShortName">err_tx</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group14" type="group">
+      <obj_property name="label">3. Interrupcion (redes del netlist)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/DMA_PHY/INT" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">INT</obj_property>
+         <obj_property name="ObjectShortName">INT</obj_property>
+         <obj_property name="label">INT</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/on_ISR" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">on_ISR</obj_property>
+         <obj_property name="ObjectShortName">on_ISR</obj_property>
+         <obj_property name="label">on_ISR (INT_ACK lo absorbe la DMA)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/DMA_RQ" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">DMA_RQ</obj_property>
+         <obj_property name="ObjectShortName">DMA_RQ</obj_property>
+         <obj_property name="label">DMA_RQ (con glitches)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/rom_addr" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rom_addr[8:0]</obj_property>
+         <obj_property name="ObjectShortName">rom_addr[8:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">rom_addr (direccion de la ROM)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/CPU_PHY/PC_reg_backup" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">PC_reg_backup[8:0]</obj_property>
+         <obj_property name="ObjectShortName">PC_reg_backup[8:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">PC_backup (sombra)</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group20" type="group">
+      <obj_property name="label">4. Bus (triestado -&gt; multiplexor)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/address" type="array">
+         <obj_property name="ElementShortName">address[7:0]</obj_property>
+         <obj_property name="ObjectShortName">address[7:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/UUT/UUT/databus" type="array">
+         <obj_property name="ElementShortName">databus[7:0]</obj_property>
+         <obj_property name="ObjectShortName">databus[7:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group23" type="group">
+      <obj_property name="label">5. Displays y LED tricolor</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/AN" type="array">
+         <obj_property name="ElementShortName">AN[7:0]</obj_property>
+         <obj_property name="ObjectShortName">AN[7:0]</obj_property>
+         <obj_property name="Radix">BINARYRADIX</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CA" type="logic">
+         <obj_property name="ElementShortName">CA</obj_property>
+         <obj_property name="ObjectShortName">CA</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CB" type="logic">
+         <obj_property name="ElementShortName">CB</obj_property>
+         <obj_property name="ObjectShortName">CB</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CC" type="logic">
+         <obj_property name="ElementShortName">CC</obj_property>
+         <obj_property name="ObjectShortName">CC</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CD" type="logic">
+         <obj_property name="ElementShortName">CD</obj_property>
+         <obj_property name="ObjectShortName">CD</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CE" type="logic">
+         <obj_property name="ElementShortName">CE</obj_property>
+         <obj_property name="ObjectShortName">CE</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CF" type="logic">
+         <obj_property name="ElementShortName">CF</obj_property>
+         <obj_property name="ObjectShortName">CF</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/CG" type="logic">
+         <obj_property name="ElementShortName">CG</obj_property>
+         <obj_property name="ObjectShortName">CG</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/DP" type="logic">
+         <obj_property name="ElementShortName">DP</obj_property>
+         <obj_property name="ObjectShortName">DP</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/LED16_R" type="logic">
+         <obj_property name="ElementShortName">LED16_R</obj_property>
+         <obj_property name="ObjectShortName">LED16_R</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/LED16_G" type="logic">
+         <obj_property name="ElementShortName">LED16_G</obj_property>
+         <obj_property name="ObjectShortName">LED16_G</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_Nexys_PICtop_timing/LED16_B" type="logic">
+         <obj_property name="ElementShortName">LED16_B</obj_property>
+         <obj_property name="ObjectShortName">LED16_B</obj_property>
+      </wvobject>
+   </wvobject>
+</wave_config>
