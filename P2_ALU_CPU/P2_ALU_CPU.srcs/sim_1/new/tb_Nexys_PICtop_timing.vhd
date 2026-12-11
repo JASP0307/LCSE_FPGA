@@ -30,6 +30,23 @@
 --        29  112    0    0
 --        00    0    0  112
 --      Con el PIC en reset (casos 1 y 5) los tres canales estan apagados.
+--      Con SW(14) = '1' el factor de las rampas pasa de x8 a x2: con T00 el
+--      azul baja de 112 a 28.
+--   7. Displays en Fahrenheit (SW(13) = '1'): #MAIN convierte T_STAT a F y lo
+--      escribe en 0x32. Tras una vuelta de #MAIN (< 200 us) los displays
+--      tienen que ensenar 32 (T00), 41 (T05) y 84 (T29). Al bajar SW(13)
+--      vuelven a C (29). Se comprueba el digito que este encendido en ese
+--      momento, para no esperar el multiplexado (3,3 ms) en cada valor; al
+--      final se esperan los dos digitos de 84.
+--   8. Comando incorrecto: I81 -> ER (no existe el interruptor 8) y los
+--      LEDs 7..0 no cambian.
+--
+-- La interrupcion DMA -> CPU no se ve desde los pines, pero se usa en cada
+-- comando: sin ella no habria ninguna respuesta.
+--
+-- El UUT se instancia con una declaracion de componente: en la simulacion con
+-- retardos es el netlist en Verilog (nexys_PICtop_time_impl.v + SDF) y XSim
+-- solo enlaza un modulo Verilog desde VHDL a traves de un componente.
 --
 -- Ejecutar con "run all" (termina con std.env.finish). Compilar con -2008.
 -------------------------------------------------------------------------------
@@ -48,6 +65,22 @@ architecture TestBench of tb_Nexys_PICtop_timing is
   constant T_RESP     : time := 1 ms;           -- timeout de una respuesta
   constant T_LOCK     : time := 200 us;         -- maximo hasta salir de reset
   constant T_MUX      : time := 2**16 * 50 ns;  -- medio periodo de contador(16)
+  constant T_MAIN     : time := 200 us;         -- una vuelta de #MAIN (max. 152 us)
+  constant N_BYTES    : natural := 20;          -- bytes de respuesta esperados
+
+  component nexys_PICtop is
+    port (
+      UART_TXD_IN  : in  std_logic;
+      UART_RXD_OUT : out std_logic;
+      CA, CB, CC, CD, CE, CF, CG, DP : out std_logic;
+      AN           : out std_logic_vector(7 downto 0);
+      SW           : in  std_logic_vector(15 downto 0);
+      LED          : out std_logic_vector(15 downto 0);
+      CLK100MHZ    : in  std_logic;
+      LED16_R      : out std_logic;
+      LED16_G      : out std_logic;
+      LED16_B      : out std_logic);
+  end component;
 
   type byte_array is array (natural range <>) of std_logic_vector(7 downto 0);
 
@@ -103,7 +136,7 @@ architecture TestBench of tb_Nexys_PICtop_timing is
 
 begin  -- TestBench
 
-  UUT: entity work.nexys_PICtop
+  UUT: nexys_PICtop
     port map (
       UART_TXD_IN  => UART_TXD_IN,
       UART_RXD_OUT => UART_RXD_OUT,
@@ -121,15 +154,14 @@ begin  -- TestBench
 -- Reloj de la placa, 100 MHz
 -----------------------------------------------------------------------------
 
+  -- No se para al acabar: si el reloj se detiene antes de std.env.finish, el
+  -- modelo del MMCM avisa de que CLKIN1 se ha parado.
   p_clk : process
   begin
-    while sim_done = '0' loop
-      CLK100MHZ <= '1';
-      wait for T_CLK100/2;
-      CLK100MHZ <= '0';
-      wait for T_CLK100/2;
-    end loop;
-    wait;
+    CLK100MHZ <= '1';
+    wait for T_CLK100/2;
+    CLK100MHZ <= '0';
+    wait for T_CLK100/2;
   end process;
 
 -----------------------------------------------------------------------------
@@ -259,6 +291,32 @@ begin  -- TestBench
                            integer'image(d));
     end check_digit;
 
+    -- Comprueba el digito que este encendido ahora: AN0 = unidades (Temp_L),
+    -- AN1 = decenas (Temp_H). Evita esperar el multiplexado en cada valor.
+    procedure check_display (dec, uni : natural; when_s : string) is
+    begin
+      if AN = "11111110" then
+        check_digit("11111110", uni, when_s & ", unidades");
+        report "  " & when_s & ": unidades = " & integer'image(uni);
+      elsif AN = "11111101" then
+        check_digit("11111101", dec, when_s & ", decenas");
+        report "  " & when_s & ": decenas = " & integer'image(dec);
+      else
+        check(false, when_s & ": AN = " & hex(AN) & ", ningun digito activo");
+      end if;
+    end check_display;
+
+    -- Espera a que se encienda el otro digito y lo comprueba: asi se ven los dos
+    procedure check_both (dec, uni : natural; when_s : string) is
+      variable an0 : std_logic_vector(7 downto 0);
+    begin
+      check_display(dec, uni, when_s);
+      an0 := AN;
+      wait until AN /= an0 for 2 * T_MUX;
+      wait for 1 us;
+      check_display(dec, uni, when_s);
+    end check_both;
+
     -- Ciclo de trabajo de un pin del LED RGB, en 1/256: tiempo a '1' durante
     -- exactamente un periodo PWM (256 ciclos de 20 MHz). Integra tiempos en vez
     -- de muestrear, asi no depende de la fase del reloj y vale tambien con
@@ -357,14 +415,45 @@ begin  -- TestBench
     check_rgb(112, 0, 0, "Caso 6, T29");
     cmd("T00", "OK");
     check_rgb(0, 0, 112, "Caso 6, T00");
+    -- SW(14) = '1': factor x2. El duty cambia al vuelo, asi que se deja pasar
+    -- un periodo PWM entero antes de medir.
+    SW(14) <= '1';
+    wait for 256 * 50 ns;
+    check_rgb(0, 0, 28, "Caso 6, T00 con SW(14) = 1 (x2)");
+    SW(14) <= '0';
+    wait for 256 * 50 ns;
+    check_rgb(0, 0, 112, "Caso 6, T00 con SW(14) = 0 (x8)");
+
+    ---------------------------------------------------------------------------
+    report "Caso 7: displays en Fahrenheit (SW(13) = 1)";
+    SW(13) <= '1';
+    wait for T_MAIN;
+    check_display(3, 2, "Caso 7, 0 C = 32 F");
+    cmd("T05", "OK");
+    wait for T_MAIN;
+    check_display(4, 1, "Caso 7, 5 C = 41 F");
+    cmd("T29", "OK");
+    wait for T_MAIN;
+    check_both(8, 4, "Caso 7, 29 C = 84 F");
+    check_rgb(112, 0, 0, "Caso 7, el LED sigue en C (29)");
+    SW(13) <= '0';
+    wait for 1 us;
+    check_display(2, 9, "Caso 7, SW(13) = 0 vuelve a C (29)");
+
+    ---------------------------------------------------------------------------
+    report "Caso 8: comando incorrecto";
+    cmd("I81", "ER");
+    check(LED(7 downto 0) = x"00", "Caso 8: LEDs 7..0 = " &
+                                   hex(LED(7 downto 0)) & " tras I81, esperado 00");
 
     ---------------------------------------------------------------------------
     report "===== Resumen =====";
     report "Errores de estimulo/comprobacion: " & integer'image(errs);
     report "Errores de tramas TX:              " & integer'image(err_tx);
     report "Bytes recibidos por UART_RXD_OUT:  " & integer'image(tx_cnt) &
-           " (esperados 14)";
-    if errs = 0 and err_tx = 0 and tx_cnt = 14 then
+           " (esperados " & integer'image(N_BYTES) & ")";
+    report "Tiempo simulado:                   " & time'image(now);
+    if errs = 0 and err_tx = 0 and tx_cnt = N_BYTES then
       report "SIMULACION CORRECTA" severity note;
     else
       report "SIMULACION CON ERRORES" severity error;
